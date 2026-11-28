@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Hash, MessageSquare, X } from "lucide-react";
+import { Hash, MessageSquare, MousePointerClick, X } from "lucide-react";
 
 import { Chat } from "../../chat/index.js";
 
@@ -68,6 +68,14 @@ export default function ProjectChatModal({ project, onClose }) {
             <X size={15} />
           </button>
         </header>
+
+        <div className="flex items-center gap-2.5 border-b border-emerald-500/15 bg-emerald-500/[0.06] px-5 py-2.5">
+          <MousePointerClick size={13} className="shrink-0 text-emerald-400" />
+          <p className="text-[11px] leading-5 text-zinc-400">
+            <span className="font-semibold text-zinc-200">Tip:</span> right-click
+            a message from someone else to open mailing options.
+          </p>
+        </div>
 
         <div className="min-h-0 flex-1">
           <Chat
