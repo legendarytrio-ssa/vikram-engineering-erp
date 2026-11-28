@@ -1,5 +1,6 @@
 import { useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Check, Copy, Mail } from "lucide-react";
 import { useMessageContext } from "stream-chat-react";
 import { ChatContactContext } from "./ChatContactContext";
 
@@ -26,6 +27,7 @@ const ChatMessage = ({ message: messageProp }) => {
   const senderEmail = message?.user?.custom?.email || message?.user?.email || "";
 
   const [menu, setMenu] = useState(null);
+  const [copied, setCopied] = useState(false);
   const menuRef = useRef(null);
 
   const canContact = enabled && !ownMessage && Boolean(senderEmail || onContact);
@@ -38,21 +40,31 @@ const ChatMessage = ({ message: messageProp }) => {
     };
 
     const handleEscape = (event) => {
-      if (event.key === "Escape") setMenu(null);
+      if (event.key !== "Escape") return;
+      // Keep the parent chat modal from closing along with the menu.
+      event.stopPropagation();
+      setMenu(null);
     };
+
+    const handleDismiss = () => setMenu(null);
 
     document.addEventListener("pointerdown", handleOutsideClick);
     document.addEventListener("keydown", handleEscape);
+    window.addEventListener("resize", handleDismiss);
+    window.addEventListener("scroll", handleDismiss, true);
 
     return () => {
       document.removeEventListener("pointerdown", handleOutsideClick);
       document.removeEventListener("keydown", handleEscape);
+      window.removeEventListener("resize", handleDismiss);
+      window.removeEventListener("scroll", handleDismiss, true);
     };
   }, [menu]);
 
   const handleContextMenu = (event) => {
     if (!canContact) return;
     event.preventDefault();
+    setCopied(false);
     setMenu({ x: event.clientX, y: event.clientY });
   };
 
@@ -65,6 +77,50 @@ const ChatMessage = ({ message: messageProp }) => {
     }
 
     window.location.href = `mailto:${encodeURIComponent(senderEmail)}`;
+  };
+
+  const handleCopyEmail = async () => {
+    if (!senderEmail) return;
+
+    try {
+      await navigator.clipboard.writeText(senderEmail);
+      setCopied(true);
+      return;
+    } catch {
+      // Clipboard API can be blocked (permissions, insecure context).
+    }
+
+    let copiedOk;
+
+    try {
+      const field = document.createElement("textarea");
+      field.value = senderEmail;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      copiedOk = document.execCommand("copy");
+      document.body.removeChild(field);
+    } catch {
+      copiedOk = false;
+    }
+
+    setCopied(copiedOk);
+  };
+
+  // Runs before paint, so the menu never flashes off-screen.
+  const positionMenu = (node) => {
+    menuRef.current = node;
+    if (!node) return;
+
+    const margin = 10;
+    const { width, height } = node.getBoundingClientRect();
+    const left = Math.max(margin, Math.min(menu.x - 8, window.innerWidth - width - margin));
+    const top = Math.max(margin, Math.min(menu.y - 8, window.innerHeight - height - margin));
+
+    node.style.left = `${left}px`;
+    node.style.top = `${top}px`;
   };
 
   return (
@@ -109,17 +165,52 @@ const ChatMessage = ({ message: messageProp }) => {
       {menu &&
         createPortal(
           <div
-            ref={menuRef}
+            ref={positionMenu}
             className="pc-menu"
-            style={{
-              left: Math.max(8, Math.min(menu.x, window.innerWidth - 200)),
-              top: Math.max(8, Math.min(menu.y, window.innerHeight - 56)),
-            }}
+            role="menu"
+            aria-label={`Message options for ${senderName}`}
+            style={{ left: menu.x, top: menu.y }}
             onContextMenu={(event) => event.preventDefault()}
           >
-            <button type="button" className="pc-menu-item" onClick={handleContact}>
-              {senderEmail ? `Email ${senderName}` : `Contact ${senderName}`}
+            <p className="pc-menu-caption">Message options</p>
+
+            <button
+              type="button"
+              role="menuitem"
+              className="pc-menu-item"
+              onClick={handleContact}
+            >
+              <span className="pc-menu-icon">
+                <Mail size={14} />
+              </span>
+              <span className="pc-menu-copy">
+                <span className="pc-menu-label">
+                  {senderEmail ? `Email ${senderName}` : `Contact ${senderName}`}
+                </span>
+                <span className="pc-menu-meta">
+                  {senderEmail || "Open your mail client"}
+                </span>
+              </span>
             </button>
+
+            {senderEmail && (
+              <button
+                type="button"
+                role="menuitem"
+                className="pc-menu-item"
+                onClick={handleCopyEmail}
+              >
+                <span className="pc-menu-icon">
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
+                </span>
+                <span className="pc-menu-copy">
+                  <span className="pc-menu-label">
+                    {copied ? "Email copied" : "Copy email address"}
+                  </span>
+                  <span className="pc-menu-meta">Paste it anywhere</span>
+                </span>
+              </button>
+            )}
           </div>,
           document.body
         )}
