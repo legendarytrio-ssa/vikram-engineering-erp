@@ -18,6 +18,7 @@ import salesApi from "../services/salesApi";
 const CLIENT_TYPES = [
   { value: "GOVT", label: "Government (GOVT)" },
   { value: "PVT", label: "Private (PVT)" },
+  { value: "MAIN_CONTRACTOR", label: "Current Client" },
 ];
 
 export default function AllClientsForm() {
