@@ -54,16 +54,14 @@ export const getClientDashboard = async (req, res) => {
       }
     }
 
-    const initialOrderBooked = Number(ledger.totalOrderBooked) || 0;
-    const netOrderBooked = initialOrderBooked + totalDebitNotes - totalCreditNotes;
+    const totalOrderBooked = Number(ledger.totalOrderBooked) || 0;
     const totalValueDelivered = grossDebit - totalCreditNotes;
     const totalPaymentDue = totalValueDelivered - totalPaymentReceived;
 
     return res.status(200).json({
       client,
       summary: {
-        initialOrderBooked,
-        totalOrderBooked: netOrderBooked,
+        totalOrderBooked,
         totalDebitNotes,
         totalCreditNotes,
         totalValueDelivered,
