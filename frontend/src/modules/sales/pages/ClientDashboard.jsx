@@ -5,6 +5,7 @@ import autoTable from "jspdf-autotable";
 import {
   ArrowLeft,
   Building2,
+  Calendar,
   Check,
   CirclePlus,
   FileDown,
@@ -12,8 +13,11 @@ import {
   IndianRupee,
   Pencil,
   Phone,
+  Receipt,
+  StickyNote,
   Trash2,
   UserCheck,
+  X,
 } from "lucide-react";
 import salesApi from "../services/salesApi";
 
@@ -23,18 +27,27 @@ const TYPE_STYLES = {
   MAIN_CONTRACTOR: "bg-amber-500/10 text-amber-400 border-amber-500/20",
 };
 
-const NOTE_BADGES = {
+const NOTE_META = {
   DEBIT_NOTE: {
     label: "Debit Note",
-    style: "bg-sky-500/10 text-sky-400 border-sky-500/20",
+    pillStyle:
+      "border-sky-500/30 bg-sky-500/10 text-sky-300 hover:border-sky-400/60 hover:bg-sky-500/20",
+    modalBoxStyle: "border-sky-500/25 bg-sky-500/[0.05]",
+    iconColor: "text-sky-400",
   },
   CREDIT_NOTE: {
     label: "Credit Note",
-    style: "bg-rose-500/10 text-rose-400 border-rose-500/20",
+    pillStyle:
+      "border-rose-500/30 bg-rose-500/10 text-rose-300 hover:border-rose-400/60 hover:bg-rose-500/20",
+    modalBoxStyle: "border-rose-500/25 bg-rose-500/[0.05]",
+    iconColor: "text-rose-400",
   },
   OTHERS: {
-    label: "Note",
-    style: "bg-purple-500/10 text-purple-400 border-purple-500/20",
+    label: "Sticky Note",
+    pillStyle:
+      "border-amber-500/30 bg-amber-500/10 text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/20",
+    modalBoxStyle: "border-amber-500/25 bg-amber-500/[0.05]",
+    iconColor: "text-amber-400",
   },
 };
 
@@ -45,15 +58,25 @@ const formatINR = (val) =>
     maximumFractionDigits: 2,
   }).format(Number(val) || 0);
 
+const formatPdfAmount = (val) =>
+  new Intl.NumberFormat("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(Number(val) || 0);
+
 export default function ClientDashboard() {
-  const { clientId } = useParams();
+  const { clientId, id } = useParams();
+  const activeId = clientId || id;
 
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
 
+  // Inline Order Booked edit
   const [editingOrder, setEditingOrder] = useState(false);
   const [orderInput, setOrderInput] = useState("");
 
+  // Add Ledger Entry form state
   const [showEntryForm, setShowEntryForm] = useState(false);
   const [billOrChequeNo, setBillOrChequeNo] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -64,16 +87,28 @@ export default function ClientDashboard() {
   const [customFields, setCustomFields] = useState([]);
   const [submitting, setSubmitting] = useState(false);
 
+  // Sticky Note Modal state
+  const [activeNoteEntry, setActiveNoteEntry] = useState(null);
+
   const fetchDashboard = async () => {
+    if (!activeId) {
+      setErrorMsg("No client ID found in the URL.");
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
-      const res = await salesApi.get(`/clients/${clientId}/dashboard`);
+      setErrorMsg("");
+      const res = await salesApi.get(`/clients/${activeId}/dashboard`);
       setData(res.data);
-      setOrderInput(
-        String(res.data?.summary?.initialOrderBooked ?? res.data?.summary?.totalOrderBooked ?? 0)
-      );
+      setOrderInput(String(res.data?.summary?.totalOrderBooked ?? 0));
     } catch (err) {
       console.error("Failed to fetch client dashboard:", err);
+      setErrorMsg(
+        err.response?.data?.error ||
+          `Request failed (${err.response?.status || "Network Error"})`
+      );
     } finally {
       setLoading(false);
     }
@@ -81,7 +116,25 @@ export default function ClientDashboard() {
 
   useEffect(() => {
     fetchDashboard();
-  }, [clientId]);
+  }, [activeId]);
+
+  // Close sticky note modal on Escape key & lock background scroll
+  useEffect(() => {
+    if (!activeNoteEntry) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") setActiveNoteEntry(null);
+    };
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [activeNoteEntry]);
 
   const dynamicColumns = useMemo(() => {
     const entries = data?.masterLedger?.entries || [];
@@ -94,23 +147,82 @@ export default function ClientDashboard() {
     return Array.from(keys);
   }, [data]);
 
-  // Plain ASCII number formatter for jsPDF (default PDF fonts do not render the ₹ symbol cleanly)
-  const formatPdfAmount = (val) =>
-    new Intl.NumberFormat("en-IN", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(Number(val) || 0);
+  const handleSaveOrderBooked = async () => {
+    try {
+      await salesApi.patch(`/clients/${activeId}/ledger/order-booked`, {
+        totalOrderBooked: Number(orderInput) || 0,
+      });
+      setEditingOrder(false);
+      fetchDashboard();
+    } catch (err) {
+      console.error("Failed to update order booked:", err);
+    }
+  };
+
+  const addCustomField = () => {
+    setCustomFields((prev) => [...prev, { id: crypto.randomUUID(), key: "", value: "" }]);
+  };
+
+  const updateCustomField = (fieldId, field, val) => {
+    setCustomFields((prev) =>
+      prev.map((item) => (item.id === fieldId ? { ...item, [field]: val } : item))
+    );
+  };
+
+  const removeCustomField = (fieldId) => {
+    setCustomFields((prev) => prev.filter((item) => item.id !== fieldId));
+  };
+
+  const handleAddEntry = async (e) => {
+    e.preventDefault();
+    if (!billOrChequeNo.trim()) return;
+
+    const othersObj = customFields.reduce((acc, item) => {
+      if (item.key.trim()) acc[item.key.trim()] = item.value.trim();
+      return acc;
+    }, {});
+
+    setSubmitting(true);
+    try {
+      await salesApi.post(`/clients/${activeId}/ledger/entries`, {
+        billOrChequeNo: billOrChequeNo.trim(),
+        date,
+        debit: Number(debit) || 0,
+        credit: Number(credit) || 0,
+        notes: {
+          category: noteCategory,
+          text: noteText.trim(),
+        },
+        others: Object.keys(othersObj).length > 0 ? othersObj : undefined,
+      });
+
+      setBillOrChequeNo("");
+      setDebit("");
+      setCredit("");
+      setNoteCategory("NONE");
+      setNoteText("");
+      setCustomFields([]);
+      setShowEntryForm(false);
+      fetchDashboard();
+    } catch (err) {
+      console.error("Failed to add ledger entry:", err);
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleDownloadPDF = () => {
-    if (!client) return;
+    if (!data?.client) return;
 
-    // Switch to landscape automatically if the user added more than 2 custom columns
-    const orientation = dynamicColumns.length > 2 ? "landscape" : "portrait";
+    const { client, summary, masterLedger } = data;
+    const entries = masterLedger?.entries || [];
+
+    const orientation = dynamicColumns.length > 1 ? "landscape" : "portrait";
     const doc = new jsPDF({ orientation, unit: "mm", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
 
-    // 1. Top Accent Bar & Main Heading ("Bikram-Engineering")
-    doc.setFillColor(16, 185, 129); // Emerald accent
+    // 1. Top Accent Rule & Main Heading ("Bikram-Engineering")
+    doc.setFillColor(16, 185, 129);
     doc.rect(14, 12, pageWidth - 28, 1.5, "F");
 
     doc.setFont("helvetica", "bold");
@@ -142,7 +254,7 @@ export default function ClientDashboard() {
     if (client.organisationCEO) subParts.push(`CEO / Head: ${client.organisationCEO}`);
     doc.text(subParts.join("   |   "), 14, 36);
 
-    // 3. Compact Summary Line
+    // 3. Financial Summary Strip
     doc.setDrawColor(226, 232, 240);
     doc.setFillColor(248, 250, 252);
     doc.roundedRect(14, 40, pageWidth - 28, 12, 2, 2, "FD");
@@ -157,7 +269,7 @@ export default function ClientDashboard() {
     ].join("    •    ");
     doc.text(summaryText, 18, 47.5);
 
-    // 4. Master Ledger Table
+    // 4. Master Ledger Table (Notes column reduced by 50% to 23mm / 21mm)
     const tableHead = [
       [
         "Sl No",
@@ -172,19 +284,20 @@ export default function ClientDashboard() {
     ];
 
     const tableBody = entries.map((row) => {
-      let noteCell = "—";
-      const cat = row.notes?.category;
-      const txt = row.notes?.text;
-      if (cat && cat !== "NONE") {
+      const cat = row.notes?.category || "NONE";
+      const txt = (row.notes?.text || "").trim();
+      let fullPdfNote = "—";
+
+      if (cat !== "NONE") {
         const label =
           cat === "DEBIT_NOTE"
             ? "Debit Note"
             : cat === "CREDIT_NOTE"
-              ? "Credit Note"
-              : "Note";
-        noteCell = txt ? `[${label}] ${txt}` : `[${label}]`;
+            ? "Credit Note"
+            : "Note";
+        fullPdfNote = txt ? `[${label}] ${txt}` : `[${label}]`;
       } else if (txt) {
-        noteCell = txt;
+        fullPdfNote = txt;
       }
 
       return [
@@ -194,7 +307,7 @@ export default function ClientDashboard() {
         row.debit > 0 ? formatPdfAmount(row.debit) : "—",
         row.credit > 0 ? formatPdfAmount(row.credit) : "—",
         formatPdfAmount(row.balance),
-        noteCell,
+        fullPdfNote,
         ...dynamicColumns.map((col) => row.others?.[col] ?? "—"),
       ];
     });
@@ -224,15 +337,18 @@ export default function ClientDashboard() {
       styles: {
         font: "helvetica",
         fontSize: 8.5,
-        cellPadding: 3,
+        cellPadding: 2.5,
         textColor: [30, 41, 59],
         lineColor: [203, 213, 225],
         lineWidth: 0.2,
+        overflow: "linebreak",
+        valign: "top",
       },
       headStyles: {
         fillColor: [15, 23, 42],
         textColor: [255, 255, 255],
         fontStyle: "bold",
+        valign: "middle",
       },
       footStyles: {
         fillColor: [241, 245, 249],
@@ -240,11 +356,16 @@ export default function ClientDashboard() {
         fontStyle: "bold",
       },
       columnStyles: {
-        0: { halign: "center", cellWidth: 13 },
+        0: { halign: "center", cellWidth: 12 },
         1: { cellWidth: 22 },
-        3: { halign: "right" },
-        4: { halign: "right" },
-        5: { halign: "right", fontStyle: "bold" },
+        2: { cellWidth: 41 },
+        3: { halign: "right", cellWidth: 27 },
+        4: { halign: "right", cellWidth: 27 },
+        5: { halign: "right", cellWidth: 30, fontStyle: "bold" },
+        6:
+          dynamicColumns.length === 0
+            ? { cellWidth: 23, fontSize: 7.5, overflow: "linebreak" }
+            : { cellWidth: 21, fontSize: 7.5, overflow: "linebreak" },
       },
       didDrawPage: (hookData) => {
         const pageCount = doc.internal.getNumberOfPages();
@@ -268,79 +389,6 @@ export default function ClientDashboard() {
     doc.save(`Bikram-Engineering_${safeFileName}_Ledger.pdf`);
   };
 
-  const handleSaveOrderBooked = async () => {
-    try {
-      await salesApi.patch(`/clients/${clientId}/ledger/order-booked`, {
-        totalOrderBooked: Number(orderInput) || 0,
-      });
-      setEditingOrder(false);
-      fetchDashboard();
-    } catch (err) {
-      console.error("Failed to update order booked:", err);
-    }
-  };
-
-  const addCustomField = () => {
-    setCustomFields((prev) => [...prev, { id: crypto.randomUUID(), key: "", value: "" }]);
-  };
-
-  const updateCustomField = (id, field, val) => {
-    setCustomFields((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, [field]: val } : item))
-    );
-  };
-
-  const removeCustomField = (id) => {
-    setCustomFields((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const handleAddEntry = async (e) => {
-    e.preventDefault();
-    if (!billOrChequeNo.trim()) return;
-
-    const othersObj = customFields.reduce((acc, item) => {
-      if (item.key.trim()) acc[item.key.trim()] = item.value.trim();
-      return acc;
-    }, {});
-
-    setSubmitting(true);
-    try {
-      await salesApi.post(`/clients/${clientId}/ledger/entries`, {
-        billOrChequeNo: billOrChequeNo.trim(),
-        date,
-        debit: Number(debit) || 0,
-        credit: Number(credit) || 0,
-        notes: {
-          category: noteCategory,
-          text: noteText.trim(),
-        },
-        others: Object.keys(othersObj).length > 0 ? othersObj : undefined,
-      });
-
-      setBillOrChequeNo("");
-      setDebit("");
-      setCredit("");
-      setNoteCategory("NONE");
-      setNoteText("");
-      setCustomFields([]);
-      setShowEntryForm(false);
-      fetchDashboard();
-    } catch (err) {
-      console.error("Failed to add ledger entry:", err);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDeleteEntry = async (entryId) => {
-    try {
-      await salesApi.delete(`/clients/${clientId}/ledger/entries/${entryId}`);
-      fetchDashboard();
-    } catch (err) {
-      console.error("Failed to delete entry:", err);
-    }
-  };
-
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-400">
@@ -352,7 +400,7 @@ export default function ClientDashboard() {
   if (!data?.client) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-zinc-950 text-zinc-300">
-        <p>Client record not found.</p>
+        <p>{errorMsg || "Client record not found."}</p>
         <Link to="/sales/clients" className="text-sky-400 hover:underline">
           Return to Client Directory
         </Link>
@@ -362,6 +410,13 @@ export default function ClientDashboard() {
 
   const { client, summary, masterLedger } = data;
   const entries = masterLedger?.entries || [];
+
+  // Resolve modal metadata when a sticky note is clicked
+  const activeModalCategory =
+    activeNoteEntry?.notes?.category && activeNoteEntry.notes.category !== "NONE"
+      ? activeNoteEntry.notes.category
+      : "OTHERS";
+  const activeModalStyle = NOTE_META[activeModalCategory] || NOTE_META.OTHERS;
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -381,8 +436,9 @@ export default function ClientDashboard() {
                 {client.name}
               </h1>
               <span
-                className={`rounded-full border px-3 py-1 text-xs font-semibold ${TYPE_STYLES[client.type] || "border-zinc-700 bg-zinc-800 text-zinc-300"
-                  }`}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                  TYPE_STYLES[client.type] || "border-zinc-700 bg-zinc-800 text-zinc-300"
+                }`}
               >
                 {client.type === "MAIN_CONTRACTOR"
                   ? "MAIN CONTRACTOR (SUB-CONTRACT)"
@@ -409,6 +465,7 @@ export default function ClientDashboard() {
 
         {/* 4 Financial KPI Cards */}
         <section className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {/* 1. Total Order Booked */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
             <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-zinc-400">
               <span>Total Order Booked</span>
@@ -416,7 +473,7 @@ export default function ClientDashboard() {
                 type="button"
                 onClick={() => setEditingOrder((v) => !v)}
                 className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-white"
-                title="Edit Initial Order Booked"
+                title="Edit Total Order Booked"
               >
                 <Pencil size={14} />
               </button>
@@ -440,21 +497,13 @@ export default function ClientDashboard() {
                 </button>
               </div>
             ) : (
-              <>
-                <p className="mt-3 text-2xl font-bold text-white">
-                  {formatINR(summary.totalOrderBooked)}
-                </p>
-                {(summary.totalCreditNotes > 0 || summary.totalDebitNotes > 0) && (
-                  <p className="mt-1 text-xs text-zinc-500">
-                    Initial: {formatINR(summary.initialOrderBooked)}
-                    {summary.totalDebitNotes > 0 && ` + DN ${formatINR(summary.totalDebitNotes)}`}
-                    {summary.totalCreditNotes > 0 && ` − CN ${formatINR(summary.totalCreditNotes)}`}
-                  </p>
-                )}
-              </>
+              <p className="mt-3 text-2xl font-bold text-white">
+                {formatINR(summary.totalOrderBooked)}
+              </p>
             )}
           </div>
 
+          {/* 2. Total Value Delivered */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Total Value Delivered
@@ -462,9 +511,16 @@ export default function ClientDashboard() {
             <p className="mt-3 text-2xl font-bold text-sky-400">
               {formatINR(summary.totalValueDelivered)}
             </p>
-            <p className="mt-1 text-xs text-zinc-500">Net Billed Value</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {summary.totalCreditNotes > 0 || summary.totalDebitNotes > 0
+                ? `Net of DN (${formatINR(summary.totalDebitNotes)}) / CN (${formatINR(
+                    summary.totalCreditNotes
+                  )})`
+                : "Net Billed Value"}
+            </p>
           </div>
 
+          {/* 3. Total Payment Received */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Total Payment Received
@@ -475,13 +531,15 @@ export default function ClientDashboard() {
             <p className="mt-1 text-xs text-zinc-500">Receipts Credited</p>
           </div>
 
+          {/* 4. Total Payment Due */}
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Total Payment Due
             </p>
             <p
-              className={`mt-3 text-2xl font-bold ${summary.totalPaymentDue > 0 ? "text-amber-400" : "text-emerald-400"
-                }`}
+              className={`mt-3 text-2xl font-bold ${
+                summary.totalPaymentDue > 0 ? "text-amber-400" : "text-emerald-400"
+              }`}
             >
               {formatINR(summary.totalPaymentDue)}
             </p>
@@ -489,7 +547,7 @@ export default function ClientDashboard() {
           </div>
         </section>
 
-        {/* Master Ledger */}
+        {/* Master Ledger Section */}
         <section className="mt-8 rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
@@ -499,7 +557,7 @@ export default function ClientDashboard() {
               <div>
                 <h2 className="text-lg font-semibold text-white">Master Ledger</h2>
                 <p className="text-xs text-zinc-400">
-                  Chronological billing, receipts, debit/credit notes, running balance, and custom fields.
+                  Chronological billing, receipts, sticky notes (debit/credit notes), and running balance.
                 </p>
               </div>
             </div>
@@ -523,10 +581,9 @@ export default function ClientDashboard() {
                 {showEntryForm ? "Close Entry Form" : "Add Ledger Entry"}
               </button>
             </div>
-
-
           </div>
 
+          {/* Add Entry Form */}
           {showEntryForm && (
             <form
               onSubmit={handleAddEntry}
@@ -590,6 +647,7 @@ export default function ClientDashboard() {
                 </div>
               </div>
 
+              {/* Notes Inputs */}
               <div className="grid grid-cols-1 gap-4 pt-1 sm:grid-cols-3">
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-zinc-400">
@@ -609,17 +667,19 @@ export default function ClientDashboard() {
 
                 <div className="sm:col-span-2">
                   <label className="mb-1.5 block text-xs font-medium text-zinc-400">
-                    Notes / Adjustment Reason
+                    Sticky Note Content / Adjustment Reason
                   </label>
-                  <input
+                  <textarea
+                    rows={2}
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
-                    placeholder="e.g. Order value reduced from ₹10,000 to ₹9,000 as per revised PO"
-                    className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none focus:border-emerald-500"
+                    placeholder="Write detailed note or adjustment reason (stored in sticky note modal & printed in full on PDF)..."
+                    className="w-full resize-y rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
+              {/* Custom User-Defined Columns */}
               <div className="pt-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-zinc-400">
@@ -683,6 +743,7 @@ export default function ClientDashboard() {
             </form>
           )}
 
+          {/* Master Ledger Table */}
           <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-800">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-800 bg-zinc-950 text-xs uppercase text-zinc-400">
@@ -693,82 +754,196 @@ export default function ClientDashboard() {
                   <th className="px-4 py-3.5 text-right">Debit</th>
                   <th className="px-4 py-3.5 text-right">Credit</th>
                   <th className="px-4 py-3.5 text-right">Balance</th>
-                  <th className="px-4 py-3.5">Notes</th>
+                  <th className="px-4 py-3.5 text-center">Notes</th>
                   {dynamicColumns.map((col) => (
                     <th key={col} className="px-4 py-3.5">
                       {col}
                     </th>
                   ))}
-                  {/* <th className="px-4 py-3.5 text-right">Action</th> */}
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-800/80 bg-zinc-900/50">
                 {entries.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={8 + dynamicColumns.length}
+                      colSpan={7 + dynamicColumns.length}
                       className="px-4 py-10 text-center text-sm text-zinc-500"
                     >
                       No ledger entries yet. Click "Add Ledger Entry" to record a bill, payment, or debit/credit note.
                     </td>
                   </tr>
                 ) : (
-                  entries.map((row) => (
-                    <tr key={row._id || row.slNo} className="hover:bg-zinc-800/40">
-                      <td className="px-4 py-3 font-mono text-xs text-zinc-400">{row.slNo}</td>
-                      <td className="px-4 py-3 text-zinc-300">
-                        {new Date(row.date).toLocaleDateString("en-IN")}
-                      </td>
-                      <td className="px-4 py-3 font-medium text-white">{row.billOrChequeNo}</td>
-                      <td className="px-4 py-3 text-right font-mono text-sky-400">
-                        {row.debit > 0 ? formatINR(row.debit) : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-emerald-400">
-                        {row.credit > 0 ? formatINR(row.credit) : "—"}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono font-semibold text-amber-300">
-                        {formatINR(row.balance)}
-                      </td>
-                      <td className="px-4 py-3 text-xs">
-                        {row.notes?.category && row.notes.category !== "NONE" ? (
-                          <div className="flex flex-col gap-1">
-                            <span
-                              className={`w-fit rounded-full border px-2 py-0.5 text-[11px] font-semibold ${NOTE_BADGES[row.notes.category]?.style || ""
-                                }`}
-                            >
-                              {NOTE_BADGES[row.notes.category]?.label || row.notes.category}
-                            </span>
-                            {row.notes.text && (
-                              <span className="text-zinc-400">{row.notes.text}</span>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-zinc-500">{row.notes?.text || "—"}</span>
-                        )}
-                      </td>
-                      {dynamicColumns.map((col) => (
-                        <td key={col} className="px-4 py-3 text-xs text-zinc-300">
-                          {row.others?.[col] ?? "—"}
+                  entries.map((row) => {
+                    const cat = row.notes?.category || "NONE";
+                    const hasText = Boolean(row.notes?.text?.trim());
+                    const hasNote = cat !== "NONE" || hasText;
+                    const noteStyle = NOTE_META[cat] || NOTE_META.OTHERS;
+
+                    return (
+                      <tr key={row._id || row.slNo} className="hover:bg-zinc-800/40">
+                        <td className="px-4 py-3 font-mono text-xs text-zinc-400">{row.slNo}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-zinc-300">
+                          {new Date(row.date).toLocaleDateString("en-IN")}
                         </td>
-                      ))}
-                      {/* <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteEntry(row._id)}
-                          className="rounded-lg p-1.5 text-zinc-500 hover:bg-rose-500/10 hover:text-rose-400"
-                          title="Delete entry"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td> */}
-                    </tr>
-                  ))
+                        <td className="px-4 py-3 font-medium text-white">{row.billOrChequeNo}</td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-sky-400">
+                          {row.debit > 0 ? formatINR(row.debit) : "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono text-emerald-400">
+                          {row.credit > 0 ? formatINR(row.credit) : "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold text-amber-300">
+                          {formatINR(row.balance)}
+                        </td>
+
+                        {/* Compact Sticky Note Trigger */}
+                        <td className="px-4 py-3 text-center">
+                          {hasNote ? (
+                            <button
+                              type="button"
+                              onClick={() => setActiveNoteEntry(row)}
+                              title="Click to read full sticky note"
+                              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${noteStyle.pillStyle}`}
+                            >
+                              <StickyNote size={12} />
+                              <span>{noteStyle.label}</span>
+                            </button>
+                          ) : (
+                            <span className="text-zinc-600">—</span>
+                          )}
+                        </td>
+
+                        {dynamicColumns.map((col) => (
+                          <td key={col} className="px-4 py-3 text-xs text-zinc-300">
+                            {row.others?.[col] ?? "—"}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
         </section>
       </div>
+
+      {/* STICKY NOTE MODAL WINDOW */}
+      {activeNoteEntry && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sticky-note-modal-title"
+        >
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+            onClick={() => setActiveNoteEntry(null)}
+            aria-hidden
+          />
+
+          {/* Modal Card */}
+          <div className="relative z-10 w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl shadow-black/60">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-6 py-4">
+              <div className="flex items-center gap-3">
+                <span
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 ${activeModalStyle.iconColor}`}
+                >
+                  <StickyNote size={18} />
+                </span>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3
+                      id="sticky-note-modal-title"
+                      className="text-base font-semibold text-white"
+                    >
+                      {activeModalStyle.label}
+                    </h3>
+                    <span className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[11px] text-zinc-400">
+                      Sl #{activeNoteEntry.slNo}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-zinc-400">
+                    Ref: <span className="font-medium text-zinc-200">{activeNoteEntry.billOrChequeNo}</span>
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setActiveNoteEntry(null)}
+                aria-label="Close sticky note"
+                className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-2 text-zinc-400 transition hover:border-zinc-700 hover:text-white"
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {/* Entry Quick Metadata */}
+            <div className="grid grid-cols-3 gap-2 border-b border-zinc-800/80 bg-zinc-950/50 px-6 py-3 text-xs">
+              <div>
+                <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-zinc-500">
+                  <Calendar size={11} /> Date
+                </span>
+                <p className="mt-1 font-medium text-zinc-200">
+                  {new Date(activeNoteEntry.date).toLocaleDateString("en-IN")}
+                </p>
+              </div>
+
+              <div>
+                <span className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-zinc-500">
+                  <Receipt size={11} /> Amount
+                </span>
+                <p className="mt-1 font-mono font-semibold text-zinc-200">
+                  {activeNoteEntry.debit > 0
+                    ? `Dr ${formatINR(activeNoteEntry.debit)}`
+                    : activeNoteEntry.credit > 0
+                    ? `Cr ${formatINR(activeNoteEntry.credit)}`
+                    : "₹0.00"}
+                </p>
+              </div>
+
+              <div>
+                <span className="text-[10px] uppercase tracking-wider text-zinc-500">
+                  Running Balance
+                </span>
+                <p className="mt-1 font-mono font-semibold text-amber-300">
+                  {formatINR(activeNoteEntry.balance)}
+                </p>
+              </div>
+            </div>
+
+            {/* Sticky Note Body */}
+            <div className="px-6 py-5">
+              <div
+                className={`max-h-72 overflow-y-auto rounded-xl border p-4 ${activeModalStyle.modalBoxStyle}`}
+              >
+                {activeNoteEntry.notes?.text?.trim() ? (
+                  <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-100">
+                    {activeNoteEntry.notes.text}
+                  </p>
+                ) : (
+                  <p className="text-sm italic text-zinc-400">
+                    Tagged as {activeModalStyle.label} with no additional remarks.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-5 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setActiveNoteEntry(null)}
+                  className="rounded-xl bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-200 transition hover:bg-zinc-700 hover:text-white"
+                >
+                  Close Note
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
