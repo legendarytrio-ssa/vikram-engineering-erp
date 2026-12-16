@@ -9,6 +9,7 @@ import {
 } from "../controllers/clientController.js";
 
 import { upload } from "../../../config/upload.js";
+import { addLedgerEntry, deleteLedgerEntry, getClientDashboard, updateOrderBooked } from "../controllers/masterLedgerController.js";
 
 const router = Router();
 
@@ -20,5 +21,11 @@ router.post("/:id/files", upload.fields([{ name: "clientDocs", maxCount: 10 }]),
 router.delete("/:id/files", deleteClientFile);
 // Add this route
 router.get("/download-file", getClientFileUrl);
+
+
+router.get("/:clientId/dashboard", getClientDashboard);
+router.post("/:clientId/ledger/entries", addLedgerEntry);
+router.patch("/:clientId/ledger/order-booked", updateOrderBooked);
+router.delete("/:clientId/ledger/entries/:entryId", deleteLedgerEntry);
 
 export default router;

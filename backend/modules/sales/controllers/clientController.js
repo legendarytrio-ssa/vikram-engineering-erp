@@ -1,5 +1,6 @@
 import Client from "../models/Client.js";
 import { deleteFileFromTigris, getDownloadUrl, uploadFilesToTigris } from "../../../utils/tigrisHelper.js";
+import MasterLedger from "../models/MasterLedger.js";
 
 // GET /api/clients
 export const getAllClients = async (req, res) => {
@@ -26,7 +27,7 @@ export const getClientById = async (req, res) => {
 
 export const createClient = async (req, res) => {
   try {
-    const { name, type, contactNo, organisationCEO } = req.body;
+    const { name, type, contactNo, organisationCEO, totalOrderBooked } = req.body;
     let others = req.body.others;
 
     // 1. Parse 'others' string back into an object
@@ -42,13 +43,17 @@ export const createClient = async (req, res) => {
       return res.status(400).json({ error: "Name, type, and contactNo are required" });
     }
 
+    if (!["GOVT", "PVT", "MAIN_CONTRACTOR"].includes(type)) {
+      return res.status(400).json({ error: "Invalid client type." });
+    }
+
     // 2. Extract and Upload files intercepted by Multer
     const clientFiles = req.files?.clientDocs || [];
     const safeFolderName = name.replace(/[^a-zA-Z0-9]/g, "_").toLowerCase();
     
     // Assumes req.user exists. If not, omit the creatorId from the helper params
-    const creatorId = req.user?._id || undefined; 
-    const uploadedDocs = await uploadFilesToTigris(clientFiles, `clients/${safeFolderName}`, creatorId);
+    // const creatorId = req.user?._id || undefined; 
+    const uploadedDocs = await uploadFilesToTigris(clientFiles, `clients/${safeFolderName}`);
 
     // 3. Save to MongoDB
     const newClient = new Client({
@@ -61,7 +66,24 @@ export const createClient = async (req, res) => {
     });
 
     const savedClient = await newClient.save();
-    res.status(201).json(savedClient);
+
+    try {
+      const masterLedger = await MasterLedger.create({
+        client: savedClient._id,
+        totalOrderBooked: Number(totalOrderBooked) || 0,
+        entries: [],
+      });
+
+      return res.status(201).json({
+        ...savedClient.toObject(),
+        masterLedgerId: masterLedger._id,
+      });
+    } catch (ledgerErr) {
+      // Roll back client creation so no client exists without a MasterLedger
+      await Client.findByIdAndDelete(savedClient._id);
+      throw ledgerErr;
+    }
+    // res.status(201).json(savedClient);
   } catch (error) {
     res.status(400).json({ error: error.message || "Failed to create client" });
   }
