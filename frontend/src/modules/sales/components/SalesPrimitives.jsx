@@ -2,6 +2,7 @@ import {
   ArrowUpRight,
   ClipboardList,
   Download,
+  Eye,
   FileCheck2,
   FilePlus2,
   FileText,
@@ -281,7 +282,17 @@ const fileTone = (name = "") => {
   return "bg-zinc-500/10 text-zinc-400";
 };
 
-export function DocumentTable({ docs = [], uploading = false, onDownload, onDelete }) {
+export function DocumentTable({
+  docs = [],
+  uploading = false,
+  caption = "Attached documents",
+  empty = "No documents attached yet.",
+  onView,
+  onDownload,
+  onDelete,
+}) {
+  const showActions = Boolean(onView || onDownload || onDelete);
+
   const columns = [
     {
       key: "originalName",
@@ -309,31 +320,49 @@ export function DocumentTable({ docs = [], uploading = false, onDownload, onDele
         </div>
       ),
     },
-    {
-      key: "actions",
-      label: "Actions",
-      align: "right",
-      render: (doc) => (
-        <span className="inline-flex items-center gap-0.5">
-          <button
-            type="button"
-            onClick={() => onDownload(doc)}
-            className="rounded-md p-1.5 text-zinc-500 transition hover:bg-emerald-500/10 hover:text-emerald-400"
-            title="Download file"
-          >
-            <Download size={14} />
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(doc)}
-            className="rounded-md p-1.5 text-zinc-500 transition hover:bg-rose-500/10 hover:text-rose-400"
-            title="Delete file"
-          >
-            <Trash2 size={14} />
-          </button>
-        </span>
-      ),
-    },
+    ...(showActions
+      ? [
+          {
+            key: "actions",
+            label: "Actions",
+            align: "right",
+            render: (doc) => (
+              <span className="inline-flex items-center gap-0.5">
+                {onView && (
+                  <button
+                    type="button"
+                    onClick={() => onView(doc)}
+                    className="rounded-md p-1.5 text-zinc-500 transition hover:bg-sky-500/10 hover:text-sky-400"
+                    title="View file in browser"
+                  >
+                    <Eye size={14} />
+                  </button>
+                )}
+                {onDownload && (
+                  <button
+                    type="button"
+                    onClick={() => onDownload(doc)}
+                    className="rounded-md p-1.5 text-zinc-500 transition hover:bg-emerald-500/10 hover:text-emerald-400"
+                    title="Download file"
+                  >
+                    <Download size={14} />
+                  </button>
+                )}
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={() => onDelete(doc)}
+                    className="rounded-md p-1.5 text-zinc-500 transition hover:bg-rose-500/10 hover:text-rose-400"
+                    title="Delete file"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </span>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -344,8 +373,8 @@ export function DocumentTable({ docs = [], uploading = false, onDownload, onDele
       skeletonRows={2}
       dense
       minWidth="100%"
-      caption="Attached documents"
-      empty="No documents attached yet."
+      caption={caption}
+      empty={empty}
     />
   );
 }
@@ -419,7 +448,6 @@ export function PoPanel({
   rejecting = false,
   onPick,
   onSend,
-  onLostBid,
 }) {
   const isBusy = sending || rejecting;
 
@@ -483,18 +511,6 @@ export function PoPanel({
           </>
         )}
       </button>
-
-      {onLostBid && (
-        <button
-          type="button"
-          onClick={onLostBid}
-          disabled={isBusy}
-          className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-rose-500/25 px-4 py-2.5 text-sm font-semibold text-rose-300 transition hover:bg-rose-500/10 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          <XCircle size={15} />
-          Mark bid as lost
-        </button>
-      )}
     </div>
   );
 }
@@ -555,7 +571,6 @@ export function TenderDrawer({
   onClose,
   onPoFileChange,
   onSendToCEO,
-  onLostBid,
   onAddTenderFile,
   onDownloadFile,
   onDeleteTenderFile,
@@ -597,7 +612,6 @@ export function TenderDrawer({
             rejecting={busyKey === `reject-${tender._id}`}
             onPick={(event) => onPoFileChange(event, tender._id)}
             onSend={() => onSendToCEO(tender._id)}
-            onLostBid={() => onLostBid(tender)}
           />
         )}
 

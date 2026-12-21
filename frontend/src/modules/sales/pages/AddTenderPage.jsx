@@ -6,7 +6,6 @@ import {
   ArrowUpRight,
   Building2,
   Check,
-  ChevronDown,
   CirclePlus,
   ClipboardList,
   Search,
@@ -21,11 +20,6 @@ import FieldLabel from "../components/forms/FieldLabel";
 import TextInput from "../components/forms/TextInput";
 import salesApi from "../services/salesApi";
 
-const CATEGORIES = [
-  { value: "GOVT", label: "Government (GOVT)" },
-  { value: "PVT", label: "Private (PVT)" },
-];
-
 export default function AddTenderPage() {
   const navigate = useNavigate();
 
@@ -33,9 +27,8 @@ export default function AddTenderPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form State aligned with Tender Mongoose Schema
-  const [code, setCode] = useState("");
+  // Code and category are assigned by the server (category comes from the client).
   const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("GOVT");
   const [description, setDescription] = useState("");
 
   // File Upload State
@@ -62,6 +55,8 @@ export default function AddTenderPage() {
   };
 
   useEffect(() => {
+    // Client directory is needed before a tender can be linked to a client.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchClients();
   }, []);
 
@@ -85,10 +80,6 @@ export default function AddTenderPage() {
     setClientQuery(clientName);
     setShowClientOptions(false);
     setError("");
-
-    if (client.type && ["GOVT", "PVT"].includes(client.type)) {
-      setCategory(client.type);
-    }
   }
 
   function addAttribute() {
@@ -132,10 +123,6 @@ export default function AddTenderPage() {
     event.preventDefault();
     setError("");
 
-    if (!code.trim()) {
-      setError("Tender Code is required.");
-      return;
-    }
     if (!title.trim()) {
       setError("Tender Title is required.");
       return;
@@ -154,9 +141,7 @@ export default function AddTenderPage() {
 
     // Use FormData for multipart/form-data file uploads
     const formData = new FormData();
-    formData.append("code", code.trim().toUpperCase());
     formData.append("title", title.trim());
-    formData.append("category", category);
     formData.append("description", description.trim());
     formData.append("client", selectedClientId);
     formData.append("status", "PENDING");
@@ -227,49 +212,12 @@ export default function AddTenderPage() {
               <div>
                 <h2 className="font-semibold text-zinc-100">Tender Details</h2>
                 <p className="mt-1 text-sm text-zinc-400">
-                  Basic identifier, title, and sector category.
+                  Tender code is generated automatically, and category is taken from the linked client.
                 </p>
               </div>
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
-              <div>
-                <FieldLabel htmlFor="code" required>
-                  Tender Code
-                </FieldLabel>
-                <TextInput
-                  id="code"
-                  value={code}
-                  required
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. TND-2026-001"
-                />
-              </div>
-
-              <div>
-                <FieldLabel htmlFor="category" required>
-                  Category
-                </FieldLabel>
-                <div className="relative">
-                  <select
-                    id="category"
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full appearance-none rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-3 pr-10 text-sm text-zinc-100 outline-none transition focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat.value} value={cat.value}>
-                        {cat.label}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={16}
-                    className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
-                  />
-                </div>
-              </div>
-
               <div className="md:col-span-2">
                 <FieldLabel htmlFor="title" required>
                   Tender Title

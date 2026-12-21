@@ -28,6 +28,10 @@ export default function useSalesWorkspace() {
   const [lostBidTender, setLostBidTender] = useState(null);
   const [lostBidError, setLostBidError] = useState("");
 
+  // UI/test-only state for the Tender Directory workflow.
+  const [negotiationByTender, setNegotiationByTender] = useState({});
+  const [dealByTender, setDealByTender] = useState({});
+
   const fetchAll = useCallback(async () => {
     const [tenderResult, clientResult, projectResult] = await Promise.allSettled([
       salesApi.get("/tenders/getTenders"),
@@ -258,6 +262,7 @@ export default function useSalesWorkspace() {
         delete next[tenderId];
         return next;
       });
+      setDealByTender((previous) => ({ ...previous, [tenderId]: "REJECTED" }));
       setLostBidTender(null);
       setActiveTenderId(null);
     } catch (error) {
@@ -270,8 +275,44 @@ export default function useSalesWorkspace() {
     }
   }, [lostBidTender]);
 
+  const markDealAccepted = useCallback((tenderId) => {
+    setDealByTender((previous) => ({ ...previous, [tenderId]: "ACCEPTED" }));
+  }, []);
+
+  const markDealRejected = useCallback((tender) => {
+    openLostBidModal(tender);
+  }, [openLostBidModal]);
+
+  const saveTenderEditsLocal = useCallback((tenderId, patch) => {
+    setTenders((previous) =>
+      previous.map((tender) =>
+        tender._id === tenderId
+          ? {
+              ...tender,
+              ...patch,
+              client:
+                typeof patch.client === "object"
+                  ? patch.client
+                  : tender.client,
+            }
+          : tender,
+      ),
+    );
+  }, []);
+
+  const saveNegotiation = useCallback((tenderId, entry) => {
+    setNegotiationByTender((previous) => ({
+      ...previous,
+      [tenderId]: {
+        ...(previous[tenderId] || {}),
+        ...entry,
+      },
+    }));
+  }, []);
+
   return {
     tenders,
+    setTenders,
     clients,
     projects,
     tendersLoading,
@@ -287,6 +328,8 @@ export default function useSalesWorkspace() {
     poFileSelections,
     lostBidTender,
     lostBidError,
+    negotiationByTender,
+    dealByTender,
     setActiveTenderId,
     setActiveProjectCode,
     refresh,
@@ -298,5 +341,9 @@ export default function useSalesWorkspace() {
     openLostBidModal,
     cancelLostBid,
     confirmLostBid,
+    markDealAccepted,
+    markDealRejected,
+    saveTenderEditsLocal,
+    saveNegotiation,
   };
 }

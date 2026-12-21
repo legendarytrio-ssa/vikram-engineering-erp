@@ -20,11 +20,36 @@ export const getTenders = async (req, res) => {
   }
 };
 
+// Tender codes are generated server-side so two tenders can never share one.
+const nextTenderCode = async () => {
+  const prefix = `TND-${new Date().getFullYear()}-`;
+  const pattern = new RegExp(`^${prefix}\\d+$`);
+
+  const existing = await Tender.find({ code: { $regex: pattern } })
+    .select("code")
+    .lean();
+
+  const highest = existing.reduce((max, tender) => {
+    const value = Number.parseInt(String(tender.code).slice(prefix.length), 10);
+    return Number.isFinite(value) ? Math.max(max, value) : max;
+  }, 0);
+
+  let sequence = highest + 1;
+  let code = `${prefix}${String(sequence).padStart(3, "0")}`;
+
+  while (await Tender.exists({ code })) {
+    sequence += 1;
+    code = `${prefix}${String(sequence).padStart(3, "0")}`;
+  }
+
+  return code;
+};
+
 export const createTenders = async (req, res) => {
   try {
     // Note: 'others' is removed from this destructuring so we can parse it safely below
-    const { code, title, category, description, client, status } = req.body;
-    
+    const { title, description, client, status } = req.body;
+
     // 1. Parse 'others' from a string back into an object
     let others = req.body.others;
     if (typeof others === "string") {
@@ -37,21 +62,14 @@ export const createTenders = async (req, res) => {
       }
     }
 
-    // 2. Validate required fields
-    if (!code?.trim() || !title?.trim() || !category || !client) {
+    // 2. Validate required fields (code and category are generated server-side)
+    if (!title?.trim() || !client) {
       return res.status(400).json({
-        error: "Required fields: code, title, category, client.",
+        error: "Required fields: title, client.",
       });
     }
 
-    // 3. Validate category
-    if (!["GOVT", "PVT"].includes(category)) {
-      return res.status(400).json({
-        error: "Invalid category. Allowed values: GOVT, PVT.",
-      });
-    }
-
-    // 4. Validate status if provided
+    // 3. Validate status if provided
     const allowedStatuses = ["PENDING", "APPLIED", "LIVE", "REJECTED"];
     if (status && !allowedStatuses.includes(status)) {
       return res.status(400).json({
@@ -59,14 +77,14 @@ export const createTenders = async (req, res) => {
       });
     }
 
-    // 5. Validate MongoDB ObjectIds
+    // 4. Validate MongoDB ObjectIds
     if (!mongoose.isValidObjectId(client)) {
       return res.status(400).json({
         error: "Invalid client ID.",
       });
     }
 
-    // 6. Check whether the client exists
+    // 5. Check whether the client exists
     const existingClient = await Client.findById(client);
     if (!existingClient) {
       return res.status(404).json({
@@ -74,27 +92,22 @@ export const createTenders = async (req, res) => {
       });
     }
 
-    // 7. Normalize and check tender code uniqueness
-    const normalizedCode = code.trim().toUpperCase();
-    const duplicateTender = await Tender.findOne({ code: normalizedCode });
-    if (duplicateTender) {
-      return res.status(409).json({
-        error: "A tender with this code already exists.",
-      });
-    }
+    // 6. Derive category from the selected client; code is generated uniquely.
+    const category = existingClient.type;
+    const code = await nextTenderCode();
 
-    // 8. Handle file uploads concurrently
+    // 7. Handle file uploads concurrently
     const tenderFiles = req.files?.tenderDocs || [];
     const applicationFiles = req.files?.applicationDocs || [];
 
     const [tenderDocsMetadata, applicationDocsMetadata] = await Promise.all([
-      uploadFilesToTigris(tenderFiles, `tenders/${normalizedCode}/tenderDocs`),
-      uploadFilesToTigris(applicationFiles, `tenders/${normalizedCode}/applicationDocs`),
+      uploadFilesToTigris(tenderFiles, `tenders/${code}/tenderDocs`),
+      uploadFilesToTigris(applicationFiles, `tenders/${code}/applicationDocs`),
     ]);
 
-    // 9. Create the tender (now passing the parsed 'others' object)
+    // 8. Create the tender (now passing the parsed 'others' object)
     const tender = new Tender({
-      code: normalizedCode,
+      code,
       title: title.trim(),
       category,
       description,
@@ -105,9 +118,20 @@ export const createTenders = async (req, res) => {
       others, 
     });
 
-    // 10. Validate all Mongoose schema constraints before saving
+    // 9. Validate all Mongoose schema constraints before saving
     await tender.validate();
-    const savedTender = await tender.save();
+
+    // The unique index is the final guard against concurrent registrations.
+    let savedTender;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        savedTender = await tender.save();
+        break;
+      } catch (saveError) {
+        if (saveError.code !== 11000 || attempt === 4) throw saveError;
+        tender.code = await nextTenderCode();
+      }
+    }
 
     return res.status(201).json({
       message: "Tender created successfully.",
@@ -130,7 +154,7 @@ export const createTenders = async (req, res) => {
     // Duplicate key error (MongoDB unique index)
     if (error.code === 11000) {
       return res.status(409).json({
-        error: "A tender with this code already exists.",
+        error: "Could not generate a unique tender code. Please retry.",
       });
     }
 

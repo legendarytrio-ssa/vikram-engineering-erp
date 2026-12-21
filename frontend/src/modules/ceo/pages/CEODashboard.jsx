@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Tabs, Tab, Box, Paper, Chip, Button, CircularProgress, Dialog, DialogTitle, DialogContent, IconButton } from '@mui/material';
-import { ShieldAlert, Globe, CheckCircle2, XCircle, ArrowRightCircle, FolderPlus, FileUp, Download, Eye, FilePlus2, Home, X } from 'lucide-react';
+import { Tabs, Tab, Box, Paper, Chip, Button, CircularProgress } from '@mui/material';
+import { ShieldAlert, Globe, CheckCircle2, XCircle, ArrowRightCircle, FolderPlus, FileUp, Download, Eye, FilePlus2, Home } from 'lucide-react';
 import salesApi, { apiClient } from '../../sales/services/salesApi';
+import ProjectTelemetryModal from '../components/ProjectTelemetryModal';
 
 const tabVariants = {
   hidden: { opacity: 0, y: 15 },
@@ -41,6 +42,8 @@ export default function CEODashboard() {
   };
 
   useEffect(() => {
+    // Initial API hydration is required before the dashboard tables can render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDashboardData();
   }, []);
 
@@ -405,139 +408,16 @@ export default function CEODashboard() {
       </div>
 
       {/* --- TELEMETRY MODAL --- */}
-
-      <Dialog
-        open={!!telemetryProject}
+      <ProjectTelemetryModal
+        key={telemetryProject?._id || 'telemetry'}
+        project={telemetryProject}
+        tender={activeTenderData}
+        isUploading={isUploading}
         onClose={() => setTelemetryProject(null)}
-        maxWidth="lg"
-        fullWidth
-        PaperProps={{
-          sx: {
-            backgroundColor: "#0b1220",
-            color: "#e2e8f0",
-            border: "1px solid rgba(71, 85, 105, 0.7)",
-            borderRadius: "18px",
-            overflow: "hidden",
-            backgroundImage: "none",
-            boxShadow: "0 25px 80px rgba(0, 0, 0, 0.65)",
-          },
-        }}
-      >
-        {telemetryProject && (
-          <>
-            <DialogTitle
-              sx={{
-                position: "relative",
-                isolation: "isolate",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: { xs: "18px", sm: "24px 28px" },
-                background: "linear-gradient(110deg, #17243a 0%, #101b2d 55%, #0d1727 100%)",
-                borderBottom: "1px solid rgba(148, 163, 184, 0.2)",
-                borderTop: "3px solid #d97706",
-                "&::after": {
-                  content: '""',
-                  position: "absolute",
-                  left: 0,
-                  bottom: 0,
-                  width: "100%",
-                  height: "1px",
-                  background: "linear-gradient(90deg, #d97706, transparent 75%)",
-                },
-              }}
-            >
-              <div className="min-w-0">
-                <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.25em] text-amber-500">
-                  Project Telemetry
-                </p>
-
-                <h2 className="break-words text-xl font-bold tracking-tight text-white sm:text-2xl">
-                  {telemetryProject.projectName}
-                </h2>
-
-                <span className="mt-2 inline-block rounded-md border border-amber-500/20 bg-amber-500/10 px-2.5 py-1 font-mono text-xs tracking-wider text-amber-400">
-                  {telemetryProject.projectCode}
-                </span>
-              </div>
-
-              <IconButton
-                onClick={() => setTelemetryProject(null)}
-                sx={{
-                  ml: 2,
-                  flexShrink: 0,
-                  color: "#94a3b8",
-                  backgroundColor: "rgba(148, 163, 184, 0.08)",
-                  border: "1px solid rgba(148, 163, 184, 0.15)",
-                  "&:hover": {
-                    color: "#fff",
-                    backgroundColor: "rgba(239, 68, 68, 0.15)",
-                    borderColor: "rgba(239, 68, 68, 0.4)",
-                  },
-                }}
-              >
-                <X size={20} />
-              </IconButton>
-            </DialogTitle>
-
-            <DialogContent
-              sx={{
-                padding: { xs: "18px", sm: "28px" },
-                backgroundColor: "#0b1220",
-                color: "#e2e8f0",
-              }}
-              className="custom-scrollbar"
-            >
-              {/* Keep your existing telemetry content here */}
-
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-
-                {/* LEFT COLUMN: Original Tender Details */}
-                <div>
-                  <h3 className="text-lg font-semibold text-emerald-400 border-b border-slate-700/80 pb-2 mb-4">Originating Tender</h3>
-                  {activeTenderData ? (
-                    <div className="space-y-2">
-                      <DocumentList title="1. Sales Bidding Docs" docs={activeTenderData.tenderDocs} />
-                      <DocumentList title="2. CEO Application Docs" docs={activeTenderData.applicationDocs} />
-                      <DocumentList title="3. Winning Purchase Orders" docs={activeTenderData.poDocs} />
-                    </div>
-                  ) : (
-                    <p className="text-sm text-zinc-500 italic">Originating tender telemetry unavailable or archived.</p>
-                  )}
-                </div>
-
-                {/* RIGHT COLUMN: Live Project Telemetry (Uploadable) */}
-                <div>
-                  <h3 className="text-lg font-semibold text-blue-400 border-b border-slate-700/80 pb-2 mb-4">Active Operations & Finance</h3>
-                  <div className="space-y-2">
-                    <DocumentList
-                      title="Sales Data: Client Handover"
-                      docs={telemetryProject.salesData?.documents}
-                      onUpload={(e) => handleProjectFileUpload(e, telemetryProject._id, 'salesData.documents')}
-                    />
-                    <DocumentList
-                      title="Operations: QC Docs"
-                      docs={telemetryProject.operationsData?.qcDocuments}
-                      onUpload={(e) => handleProjectFileUpload(e, telemetryProject._id, 'operationsData.qcDocuments')}
-                    />
-                    <DocumentList
-                      title="Operations: Purchase Docs"
-                      docs={telemetryProject.operationsData?.purchaseDocuments}
-                      onUpload={(e) => handleProjectFileUpload(e, telemetryProject._id, 'operationsData.purchaseDocuments')}
-                    />
-                    <DocumentList
-                      title="Finance: Invoices & Tax"
-                      docs={telemetryProject.financeData?.documents}
-                      onUpload={(e) => handleProjectFileUpload(e, telemetryProject._id, 'financeData.documents')}
-                    />
-                  </div>
-                </div>
-
-              </div>
-            </DialogContent>
-          </>
-        )}
-      </Dialog>
+        onUpload={handleProjectFileUpload}
+        onViewFile={handleViewFile}
+        onDownloadFile={handleDownloadFile}
+      />
 
     </div>
   );
