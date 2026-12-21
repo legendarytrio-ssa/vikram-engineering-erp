@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 
+import DataTable from "../components/DataTable";
 import Header from "../components/landing/Header";
 import salesApi from "../services/salesApi";
 
@@ -254,18 +255,9 @@ export default function ClientDirectory() {
           </div>
         </section>
 
-        {/* Client Cards Grid */}
+        {/* Client Directory Table */}
         <section className="mt-6">
-          {loading ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-44 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5"
-                />
-              ))}
-            </div>
-          ) : clients.length === 0 ? (
+          {!loading && clients.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 px-5 py-14 text-center">
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-sky-500/10 text-sky-400">
                 <Users size={22} />
@@ -281,7 +273,7 @@ export default function ClientDirectory() {
                 <Plus size={14} /> Add Client
               </Link>
             </div>
-          ) : filteredClients.length === 0 ? (
+          ) : !loading && filteredClients.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-800 bg-zinc-900/40 px-5 py-14 text-center">
               <h3 className="text-sm font-semibold text-zinc-200">No matching clients</h3>
               <p className="mt-1 text-xs text-zinc-400">
@@ -299,81 +291,102 @@ export default function ClientDirectory() {
               </button>
             </div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {filteredClients.map((client) => {
-                const docsCount = client.clientDocs?.length || 0;
-                return (
-                  <div
-                    key={client._id}
-                    onClick={() => navigate(`/sales/clients/${client._id}`)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        navigate(`/sales/clients/${client._id}`);
-                      }
-                    }}
-                    className="group flex cursor-pointer flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/75 p-5 text-left transition hover:-translate-y-0.5 hover:border-sky-500/40 hover:bg-zinc-900 hover:shadow-xl hover:shadow-black/30"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 transition group-hover:border-sky-500/30 group-hover:text-sky-400">
-                          <Building2 size={18} />
+            <DataTable
+              caption="Client directory"
+              rows={filteredClients}
+              loading={loading}
+              skeletonRows={6}
+              empty="No clients found."
+              columns={[
+                {
+                  key: "name",
+                  label: "Client",
+                  render: (client) => (
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-400">
+                        <Building2 size={16} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-zinc-100">
+                          {client.name}
                         </span>
-
-                        <span
-                          className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] ${
-                            TYPE_STYLES[client.type] ||
-                            "border-zinc-700 bg-zinc-800 text-zinc-300"
-                          }`}
-                        >
-                          {TYPE_LABELS[client.type] || client.type || "Client"}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-4 line-clamp-2 text-base font-semibold text-zinc-100 group-hover:text-white">
-                        {client.name}
-                      </h3>
-
-                      <div className="mt-2 space-y-1 text-xs text-zinc-400">
-                        <p className="inline-flex items-center gap-1.5">
-                          <Phone size={12} className="text-zinc-500" />
-                          {client.contactNo || "No contact number"}
-                        </p>
-                        {client.organisationCEO && (
-                          <p className="flex items-center gap-1.5 truncate">
-                            <UserCheck size={12} className="text-zinc-500" />
-                            {client.organisationCEO}
-                          </p>
-                        )}
-                      </div>
+                        {/* <span className="block truncate text-xs text-zinc-500">
+                          {client.code || "Master ledger linked"}
+                        </span> */}
+                      </span>
                     </div>
+                  ),
+                },
+                {
+                  key: "type",
+                  label: "Type",
+                  render: (client) => (
+                    <span
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] ${
+                        TYPE_STYLES[client.type] ||
+                        "border-zinc-700 bg-zinc-800 text-zinc-300"
+                      }`}
+                    >
+                      {TYPE_LABELS[client.type] || client.type || "Client"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "contact",
+                  label: "Contact",
+                  render: (client) => (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
+                      <Phone size={12} className="text-zinc-500" />
+                      {client.contactNo || "No contact number"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "ceo",
+                  label: "Organisation CEO",
+                  render: (client) => (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-zinc-400">
+                      <UserCheck size={12} className="text-zinc-500" />
+                      {client.organisationCEO || "—"}
+                    </span>
+                  ),
+                },
+                {
+                  key: "docs",
+                  label: "Documents",
+                  align: "center",
+                  render: (client) => {
+                    const docsCount = client.clientDocs?.length || 0;
 
-                    <div className="mt-5 flex items-center justify-between border-t border-zinc-800/80 pt-3">
+                    return (
                       <button
                         type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDocClientId(client._id);
-                        }}
+                        onClick={() => setDocClientId(client._id)}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950/70 px-2.5 py-1 text-[11px] font-medium text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-200"
                       >
                         <Paperclip size={11} />
                         {docsCount} {docsCount === 1 ? "doc" : "docs"}
                       </button>
-
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 transition group-hover:text-sky-300">
-                        Open Dashboard
-                        <ArrowUpRight
-                          size={14}
-                          className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                        />
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                    );
+                  },
+                },
+                {
+                  key: "actions",
+                  label: "Actions",
+                  align: "right",
+                  render: (client) => (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/sales/clients/${client._id}`)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 transition hover:text-sky-300"
+                    >
+                      Open Dashboard
+                      <ArrowUpRight size={14} />
+                    </button>
+                  ),
+                },
+              ]}
+            />
           )}
         </section>
       </div>
