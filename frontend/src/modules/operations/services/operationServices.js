@@ -1,12 +1,11 @@
 
 import operationsApi from "../api/operations_Api.js";
 
+// ==================================================
+// 1. PROJECT SERVICES
+// ==================================================
 
-
-// --------------------------------------------------
-// 1. Fetch Active Projects
-// --------------------------------------------------
-
+// Fetch Active Projects
 export const fetchActiveProjects = async () => {
   const response = await operationsApi.get("/projects");
 
@@ -17,10 +16,7 @@ export const fetchActiveProjects = async () => {
   return response.data.data || [];
 };
 
-// --------------------------------------------------
-// 2. Fetch Individual Project Details
-// --------------------------------------------------
-
+// Fetch Individual Project Details
 export const fetchProjectDetails = async (projectId) => {
   if (!projectId) {
     throw new Error("Project ID is required.");
@@ -36,9 +32,11 @@ export const fetchProjectDetails = async (projectId) => {
 };
 
 
-/**
- * Delete an entire Purchase Order.
- */
+// ==================================================
+// 2. PURCHASE ORDER SERVICES
+// ==================================================
+
+// Delete Entire Purchase Order
 export const deletePurchaseOrder = async (projectId, poId) => {
   const response = await operationsApi.delete(
     `/projects/${projectId}/purchase-orders/${poId}`
@@ -53,9 +51,7 @@ export const deletePurchaseOrder = async (projectId, poId) => {
   return response.data;
 };
 
-/**
- * Delete an individual document from a Purchase Order.
- */
+// Delete Individual Purchase Order Document
 export const deletePurchaseOrderDocument = async (
   projectId,
   poId,
@@ -74,11 +70,7 @@ export const deletePurchaseOrderDocument = async (
   return response.data;
 };
 
-
-// --------------------------------------------------
-// 3. Purchase Order Document URL
-// --------------------------------------------------
-
+// Get Purchase Order Document URL
 export const getPurchaseOrderDocumentUrl = (
   projectId,
   purchaseOrderId,
@@ -96,31 +88,11 @@ export const getPurchaseOrderDocumentUrl = (
 };
 
 
-// --------------------------------------------------
-// 4. QC Report Document URL
-// --------------------------------------------------
+// ==================================================
+// 3. QC REPORT SERVICES
+// ==================================================
 
-export const getQCReportDocumentUrl = (
-  projectId,
-  reportId,
-  documentId,
-  disposition = "attachment"
-) => {
-  if (!projectId || !reportId || !documentId) {
-    throw new Error("Project, QC report and document IDs are required.");
-  }
-
-  return operationsApi.getUri({
-    url: `/projects/${projectId}/qc-reports/${reportId}/documents/${documentId}`,
-    params: { disposition },
-  });
-};
-
-
-// --------------------------------------------------
-// 5. Fetch Individual QC Report
-// --------------------------------------------------
-
+// Fetch Individual QC Report
 export const fetchQCReport = async (projectId, reportId) => {
   if (!projectId || !reportId) {
     throw new Error("Project ID and QC Report ID are required.");
@@ -139,11 +111,7 @@ export const fetchQCReport = async (projectId, reportId) => {
   return response.data.data;
 };
 
-
-// --------------------------------------------------
-// 6. Update QC Report
-// --------------------------------------------------
-
+// Update QC Report
 export const updateQCReport = async (
   projectId,
   reportId,
@@ -167,11 +135,7 @@ export const updateQCReport = async (
   return response.data.data;
 };
 
-
-// --------------------------------------------------
-// 7. Delete Entire QC Report
-// --------------------------------------------------
-
+// Delete Entire QC Report
 export const deleteQCReport = async (projectId, reportId) => {
   if (!projectId || !reportId) {
     throw new Error("Project ID and QC Report ID are required.");
@@ -190,11 +154,7 @@ export const deleteQCReport = async (projectId, reportId) => {
   return response.data;
 };
 
-
-// --------------------------------------------------
-// 8. Delete Individual QC Report Document
-// --------------------------------------------------
-
+// Delete Individual QC Report Document
 export const deleteQCReportDocument = async (
   projectId,
   reportId,
@@ -219,7 +179,29 @@ export const deleteQCReportDocument = async (
   return response.data.data;
 };
 
+// Get QC Report Document URL
+export const getQCReportDocumentUrl = (
+  projectId,
+  reportId,
+  documentId,
+  disposition = "attachment"
+) => {
+  if (!projectId || !reportId || !documentId) {
+    throw new Error("Project, QC report and document IDs are required.");
+  }
 
+  return operationsApi.getUri({
+    url: `/projects/${projectId}/qc-reports/${reportId}/documents/${documentId}`,
+    params: { disposition },
+  });
+};
+
+
+// ==================================================
+// 4. SALES DOCUMENT SERVICES
+// ==================================================
+
+// Get Sales Document URL
 export const getSalesDocumentUrl = async (
   projectId,
   documentId,

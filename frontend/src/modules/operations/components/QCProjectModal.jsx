@@ -187,12 +187,16 @@ function DepartmentHeader({ title, description, icon: Icon }) {
 // Project-Level Document List
 // --------------------------------------------------
 
-function ProjectDocumentList({ documents, getDocumentUrl, section }) {
+function ProjectDocumentList({
+  documents,
+  getDocumentUrl,
+  section,
+  purchaseOrderId,
+}) {
   if (!documents?.length) {
     return (
       <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-900/30 py-8 text-center">
         <FileText size={25} className="mx-auto mb-2 text-zinc-600" />
-
         <p className="text-sm text-zinc-400">No documents attached.</p>
       </div>
     );
@@ -221,7 +225,7 @@ function ProjectDocumentList({ documents, getDocumentUrl, section }) {
 
           <div className="flex shrink-0 items-center gap-2">
             <a
-              href={getDocumentUrl(doc._id, "inline", section)}
+              href={getDocumentUrl(purchaseOrderId, doc._id, "inline")}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/20 px-3 py-2 text-xs font-medium text-emerald-400 transition hover:border-emerald-500/40 hover:bg-emerald-500/10"
@@ -231,7 +235,7 @@ function ProjectDocumentList({ documents, getDocumentUrl, section }) {
             </a>
 
             <a
-              href={getDocumentUrl(doc._id, "attachment", section)}
+              href={getDocumentUrl(purchaseOrderId, doc._id, "attachment")}
               className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-300 transition hover:border-zinc-500 hover:bg-zinc-800"
             >
               <Download size={14} />
@@ -354,8 +358,8 @@ function Notification({ notification, onClose }) {
       >
         <div
           className={`mt-0.5 rounded-lg p-2 ${isSuccess
-              ? "bg-emerald-500/10 text-emerald-400"
-              : "bg-red-500/10 text-red-400"
+            ? "bg-emerald-500/10 text-emerald-400"
+            : "bg-red-500/10 text-red-400"
             }`}
         >
           {isSuccess ? <CheckCircle2 size={19} /> : <AlertCircle size={19} />}
@@ -1243,6 +1247,16 @@ export default function QCProjectModal({ projectId, onClose }) {
     [projectId]
   );
 
+const getPurchaseDocumentUrl = useCallback(
+  (purchaseOrderId, documentId, disposition = "attachment") => {
+    return operationsApi.getUri({
+      url: `/projects/${projectId}/purchase-orders/${purchaseOrderId}/documents/${documentId}`,
+      params: { disposition },
+    });
+  },
+  [projectId]
+);
+
   const getSalesDocumentUrl = useCallback(
     (documentId, disposition = "inline") => {
       return buildSalesDocumentUrl(
@@ -1628,7 +1642,7 @@ export default function QCProjectModal({ projectId, onClose }) {
                   </Section>
 
                   {/* Project-Level Purchase Documents */}
-                  <section className="space-y-4 rounded-xl border border-zinc-800/70 bg-zinc-900/20 p-4 sm:p-5">
+                  {/* <section className="space-y-4 rounded-xl border border-zinc-800/70 bg-zinc-900/20 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-3">
                       <div className="flex items-center gap-3">
                         <div className="rounded-lg border border-emerald-500/15 bg-emerald-500/10 p-2">
@@ -1652,10 +1666,9 @@ export default function QCProjectModal({ projectId, onClose }) {
 
                     <ProjectDocumentList
                       documents={project.operationsData?.purchaseDocuments}
-                      getDocumentUrl={getProjectDocumentUrl}
-                      section="operations"
+                      getDocumentUrl={getPurchaseDocumentUrl}
                     />
-                  </section>
+                  </section> */}
 
                   {/* Purchase Orders */}
                   <section className="space-y-4">
