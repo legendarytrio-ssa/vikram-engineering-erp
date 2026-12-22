@@ -28,6 +28,21 @@ import {
   getSalesDocumentUrl
 } from "../controllers/operationsController.js";
 
+import { createVendor ,getAllVendors,getVendorDetails } from "../controllers/vendorController.js";
+
+import { createLineItem 
+  , getAllLineItems 
+  ,getLineItemDetails 
+  , updateLineItem
+,deleteLineItem } from "../controllers/lineitemController.js";
+
+import {
+  getVendorMasterLedger,
+  addVendorLedgerEntry,
+  editVendorLedgerEntry,
+  deleteVendorLedgerEntry,
+} from "../controllers/masterLedgerController.js";
+
 const router = express.Router();
 
 const upload = multer({
@@ -160,5 +175,49 @@ router.get(
 //   "/projects/:id/purchase-orders/:poId/send-to-finance",
 //   sendPurchaseOrderToFinance
 // );
+
+// --------------------------------------------------
+// VENDOR ROUTES
+// --------------------------------------------------
+
+router.post("/vendors", createVendor);
+router.get("/vendors", getAllVendors);
+
+// --------------------------------------------------
+// VENDOR MASTER LEDGER ROUTES
+// --------------------------------------------------
+
+router.get(
+  "/vendors/:vendorId/master-ledger",
+  getVendorMasterLedger
+);
+
+router.post(
+  "/vendors/:vendorId/master-ledger/entries",
+  addVendorLedgerEntry
+);
+
+router.put(
+  "/vendors/:vendorId/master-ledger/entries/:entryId",
+  editVendorLedgerEntry
+);
+
+router.delete(
+  "/vendors/:vendorId/master-ledger/entries/:entryId",
+  deleteVendorLedgerEntry
+);
+
+router.get("/vendors/:vendorId", getVendorDetails);
+
+
+
+
+// LINE ITEM ROUTES
+router.post("/line-items", createLineItem);
+router.get("/line-items", getAllLineItems);
+router.get("/line-items/:lineItemId", getLineItemDetails);
+router.put("/line-items/:lineItemId", updateLineItem);
+router.delete("/line-items/:lineItemId", deleteLineItem);
+
 
 export default router;

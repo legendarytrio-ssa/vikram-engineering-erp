@@ -1,6 +1,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+
 import {
   Building2,
   FolderKanban,
@@ -12,11 +13,31 @@ import {
   FileText,
   ArrowRight,
   MessageSquare,
+  Store,
+  Package,
 } from "lucide-react";
 
 import ProjectDetailsModal from "../../components/ProjectDetailsModal.jsx";
 import OperationsChatModal from "../../components/OperationsChatModal.jsx";
+
 import { fetchActiveProjects } from "../../services/operationServices";
+
+// ==================================================
+// HELPERS
+// ==================================================
+
+const getErrorMessage = (error) => {
+  return (
+    error.response?.data?.message ||
+    error.response?.data?.error ||
+    error.message ||
+    "Unable to fetch projects."
+  );
+};
+
+// ==================================================
+// STAT CARD
+// ==================================================
 
 function StatCard({ title, value, description, icon: Icon }) {
   return (
@@ -33,10 +54,16 @@ function StatCard({ title, value, description, icon: Icon }) {
         {value}
       </h3>
 
-      <p className="mt-1 text-xs text-zinc-500">{description}</p>
+      <p className="mt-1 text-xs text-zinc-500">
+        {description}
+      </p>
     </div>
   );
 }
+
+// ==================================================
+// PROJECT CARD
+// ==================================================
 
 function ProjectCard({ project, onOpen, onChat }) {
   return (
@@ -102,7 +129,13 @@ function ProjectCard({ project, onOpen, onChat }) {
   );
 }
 
+// ==================================================
+// PURCHASE HUB
+// ==================================================
+
 export default function PurchaseHub() {
+  const navigate = useNavigate();
+
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -111,7 +144,9 @@ export default function PurchaseHub() {
   const [selectedProjectId, setSelectedProjectId] = useState(null);
   const [chatProject, setChatProject] = useState(null);
 
-  const navigate = useNavigate();
+  // ----------------------------------------------
+  // FETCH PROJECTS
+  // ----------------------------------------------
 
   const fetchProjects = useCallback(async () => {
     try {
@@ -120,15 +155,9 @@ export default function PurchaseHub() {
 
       const data = await fetchActiveProjects();
       setProjects(data);
-    } catch (err) {
-      console.error("Failed to fetch purchase projects:", err);
-
-      setError(
-        err.response?.data?.message ||
-          err.response?.data?.error ||
-          err.message ||
-          "Unable to fetch projects."
-      );
+    } catch (error) {
+      console.error("Failed to fetch purchase projects:", error);
+      setError(getErrorMessage(error));
     } finally {
       setLoading(false);
     }
@@ -138,20 +167,52 @@ export default function PurchaseHub() {
     fetchProjects();
   }, [fetchProjects]);
 
+  // ----------------------------------------------
+  // FILTER PROJECTS
+  // ----------------------------------------------
+
   const filteredProjects = useMemo(() => {
     const query = search.trim().toLowerCase();
 
     if (!query) return projects;
 
     return projects.filter((project) => {
-      return (
-        project.projectName?.toLowerCase().includes(query) ||
-        project.projectCode?.toLowerCase().includes(query) ||
-        project.client?.clientName?.toLowerCase().includes(query) ||
-        project.tender?.tenderTitle?.toLowerCase().includes(query)
+      const searchableFields = [
+        project.projectName,
+        project.projectCode,
+        project.client?.clientName,
+        project.tender?.tenderTitle,
+      ];
+
+      return searchableFields.some((field) =>
+        field?.toLowerCase().includes(query)
       );
     });
   }, [projects, search]);
+
+  // ----------------------------------------------
+  // PROJECT ACTIONS
+  // ----------------------------------------------
+
+  const handleOpenProject = (project) => {
+    setSelectedProjectId(project._id);
+  };
+
+  const handleOpenChat = (project) => {
+    setChatProject(project);
+  };
+
+  const handleCloseProject = () => {
+    setSelectedProjectId(null);
+  };
+
+  const handleCloseChat = () => {
+    setChatProject(null);
+  };
+
+  // ----------------------------------------------
+  // RENDER
+  // ----------------------------------------------
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -202,17 +263,44 @@ export default function PurchaseHub() {
               </p>
             </div>
 
-            <button
-              onClick={fetchProjects}
-              disabled={loading}
-              className="flex items-center gap-2 rounded-lg border border-zinc-800 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-zinc-900 disabled:opacity-50"
-            >
-              <RefreshCw
-                size={16}
-                className={loading ? "animate-spin" : ""}
-              />
-              Refresh
-            </button>
+            {/* Dashboard Actions */}
+            <div className="flex flex-wrap items-center gap-3">
+
+              {/* Vendor Directory */}
+              <button
+                type="button"
+                onClick={() => navigate("/operations/purchase/vendors")}
+                className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-medium text-emerald-400 transition hover:bg-emerald-500/20"
+              >
+                <Store size={17} />
+                Vendor Directory
+                <ArrowRight size={15} />
+              </button>
+
+              {/* Line Item Directory */}
+              <button
+                type="button"
+                onClick={() => navigate("/operations/purchase/line-items")}
+                className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-medium text-emerald-400 transition hover:bg-emerald-500/20"
+              >
+                <Package size={17} />
+                Line Item Directory
+                <ArrowRight size={15} />
+              </button>
+
+              {/* Refresh */}
+              <button
+                onClick={fetchProjects}
+                disabled={loading}
+                className="flex items-center gap-2 rounded-lg border border-zinc-800 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-zinc-900 disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={16}
+                  className={loading ? "animate-spin" : ""}
+                />
+                Refresh
+              </button>
+            </div>
           </div>
         </section>
 
@@ -240,7 +328,7 @@ export default function PurchaseHub() {
           />
         </section>
 
-        {/* Projects */}
+        {/* Projects Section */}
         <section>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -268,13 +356,13 @@ export default function PurchaseHub() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(event) => setSearch(event.target.value)}
               placeholder="Search by project, code, client..."
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 py-3 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500/50"
             />
           </div>
 
-          {/* Loading / Error / Projects */}
+          {/* Loading / Error / Empty / Projects */}
           {loading ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900/50 py-20">
               <Loader2
@@ -325,12 +413,8 @@ export default function PurchaseHub() {
                 <ProjectCard
                   key={project._id}
                   project={project}
-                  onOpen={(selectedProject) =>
-                    setSelectedProjectId(selectedProject._id)
-                  }
-                  onChat={(selectedProject) =>
-                    setChatProject(selectedProject)
-                  }
+                  onOpen={handleOpenProject}
+                  onChat={handleOpenChat}
                 />
               ))}
             </div>
@@ -341,7 +425,7 @@ export default function PurchaseHub() {
         {selectedProjectId && (
           <ProjectDetailsModal
             projectId={selectedProjectId}
-            onClose={() => setSelectedProjectId(null)}
+            onClose={handleCloseProject}
           />
         )}
 
@@ -349,7 +433,7 @@ export default function PurchaseHub() {
         {chatProject && (
           <OperationsChatModal
             project={chatProject}
-            onClose={() => setChatProject(null)}
+            onClose={handleCloseChat}
           />
         )}
 
