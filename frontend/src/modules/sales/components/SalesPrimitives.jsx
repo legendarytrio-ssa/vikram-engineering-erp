@@ -1,4 +1,5 @@
 import {
+  Check,
   ArrowUpRight,
   ClipboardList,
   Download,
@@ -11,12 +12,14 @@ import {
   Loader2,
   MessageSquare,
   Plus,
+  Pencil,
   Search,
   Send,
   Trash2,
   X,
   XCircle,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import DataTable from "./DataTable";
 import { STATUS_DOTS, STATUS_STYLES, statusLabel } from "./salesStatus";
@@ -201,72 +204,348 @@ export function TenderTable({ tenders, loading = false, pending = false, onOpen,
   );
 }
 
-export function ProjectTable({ projects, loading = false, onJoinChat }) {
+const NoDoc = () => <span className="text-xs text-zinc-500">No doc</span>;
+
+function FileAction({ doc, onView, onDownload, label = "file" }) {
+  if (!doc?.key) return <NoDoc />;
+  return (
+    <div className="inline-flex items-center gap-1">
+      <button
+        type="button"
+        onClick={() => onView(doc)}
+        className="rounded-md p-1.5 text-zinc-500 transition hover:bg-sky-500/10 hover:text-sky-400"
+        title={`View ${label}`}
+      >
+        <Eye size={14} />
+      </button>
+      <button
+        type="button"
+        onClick={() => onDownload(doc)}
+        className="rounded-md p-1.5 text-zinc-500 transition hover:bg-emerald-500/10 hover:text-emerald-400"
+        title={`Download ${label}`}
+      >
+        <Download size={14} />
+      </button>
+    </div>
+  );
+}
+
+function ProjectShortDescription({ project, busy, onSave }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(project.shortDescription || "");
+
+  useEffect(() => setValue(project.shortDescription || ""), [project.shortDescription]);
+
+  if (editing) {
+    return (
+      <div className="flex min-w-0 items-start gap-2">
+        <textarea
+          rows={2}
+          maxLength={300}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          placeholder="Add a short description"
+          className="min-w-0 flex-1 resize-y rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-xs leading-5 text-zinc-100 outline-none focus:border-emerald-500"
+          aria-label={`Short description for ${project.projectCode}`}
+        />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            const saved = await onSave?.(project._id, value);
+            if (saved) setEditing(false);
+          }}
+          className="rounded-md p-1.5 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50"
+          title="Save short description"
+        >
+          {busy ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => { setValue(project.shortDescription || ""); setEditing(false); }}
+          className="rounded-md p-1.5 text-zinc-500 hover:bg-zinc-800 disabled:opacity-50"
+          title="Cancel edit"
+        >
+          <X size={14} />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="group flex min-w-0 items-start gap-2">
+      <p className="min-w-0 flex-1 whitespace-normal break-words text-xs font-medium leading-5 text-zinc-100">
+        {project.shortDescription || <span className="italic text-zinc-500">No short description</span>}
+      </p>
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="shrink-0 rounded-md p-1.5 text-zinc-500 hover:bg-zinc-800 hover:text-emerald-300"
+        title="Edit short description"
+      >
+        <Pencil size={13} />
+      </button>
+    </div>
+  );
+}
+
+
+export function ProjectTable({
+  projects,
+  loading = false,
+  type = "ONGOING",
+  busyKey,
+  onViewProjectDoc,
+  onDownloadProjectDoc,
+  onUploadPaymentDetails,
+  onUpdateProjectShortDescription,
+  onJoinChat,
+}) {
+  const isDelivered = type === "DELIVERED";
+
   const columns = [
     {
-      key: "projectName",
-      label: "Project",
-      render: (project) => (
-        <div className="min-w-0">
-          <p className="truncate font-medium text-zinc-100">
-            {project.projectName || "Untitled project"}
-          </p>
-          <p className="mt-0.5 truncate text-xs text-zinc-500">
-            {project.client?.name || project.tender?.title || "Project workspace"}
-          </p>
-        </div>
-      ),
-    },
-    {
-      key: "projectCode",
-      label: "Code",
-      render: (project) => (
-        <span className="font-mono text-xs text-zinc-400">{project.projectCode}</span>
-      ),
-    },
-    {
-      key: "status",
-      label: "Status",
-      render: (project) => (
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em] text-emerald-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          {project.status || "ACTIVE"}
+      key: "sl",
+      label: "Sl No.",
+      width: "85px",
+      render: (_project, index) => (
+        <span className="text-sm tabular-nums text-zinc-400">
+          {index + 1}
         </span>
       ),
     },
     {
+      key: "projectCode",
+      label: "Project Code",
+      width: "165px",
+      render: (project) => (
+        <span className="font-mono text-sm font-medium text-zinc-200">
+          {project.projectCode || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "description",
+      label: "Short Description",
+      width: "330px",
+      render: (project) => {
+        const tender = project.tender || {};
+        const code = tender.code
+          ? `Tender ${tender.code}`
+          : project.client?.name || "—";
+
+        return (
+          <div className="min-w-[270px] max-w-[330px]">
+            <ProjectShortDescription
+              project={project}
+              busy={busyKey === `description-${project._id}`}
+              onSave={onUpdateProjectShortDescription}
+            />
+
+            <p className="mt-1.5 truncate text-sm text-zinc-400">
+              {project.projectName || tender.title || "Untitled project"}
+            </p>
+
+            <p className="mt-1 truncate text-xs text-zinc-500">
+              {code}
+            </p>
+          </div>
+        );
+      },
+    },
+    {
       key: "chat",
-      label: "Join Chat Room",
-      align: "right",
+      label: "Chat Room",
+      width: "155px",
+      align: "center",
       render: (project) => (
         <button
           type="button"
-          onClick={() => onJoinChat(project.projectCode)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
+          onClick={() => onJoinChat?.(project)}
+          className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-emerald-500/30 bg-emerald-500/[0.07] px-3.5 py-2 text-sm font-semibold text-emerald-300 transition duration-200 hover:border-emerald-400/60 hover:bg-emerald-500/15 hover:text-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+          title={`Open chat room for ${project.projectCode}`}
         >
-          <MessageSquare size={12} />
-          Join Chat Room
+          <MessageSquare size={15} />
+          Open Chat
         </button>
       ),
     },
+    {
+      key: "overview",
+      label: "Overview",
+      width: "270px",
+      render: (project) => (
+        <span className="line-clamp-3 max-w-[280px] text-sm leading-6 text-zinc-300">
+          {project.salesData?.poDescription || project.tender?.title || "—"}
+        </span>
+      ),
+    },
+    {
+      key: "po",
+      label: "Download PO",
+      width: "150px",
+      align: "center",
+      render: (project) => {
+        const po = (project.tender?.poDocs || [])[0];
+
+        return (
+          <FileAction
+            doc={po}
+            label="PO"
+            onView={onViewProjectDoc}
+            onDownload={onDownloadProjectDoc}
+          />
+        );
+      },
+    },
+    {
+      key: "quality",
+      label: "Quality Docs",
+      width: "160px",
+      align: "center",
+      render: (project) => {
+        const doc = (project.operationsData?.qcDocuments || [])[0];
+
+        return (
+          <FileAction
+            doc={doc}
+            label="quality doc"
+            onView={onViewProjectDoc}
+            onDownload={onDownloadProjectDoc}
+          />
+        );
+      },
+    },
   ];
+
+  if (!isDelivered) {
+    columns.push({
+      key: "reminder",
+      label: "Delivery Reminder",
+      width: "180px",
+      align: "center",
+      render: (project) =>
+        project.deliveryReminder ? (
+          <span className="inline-flex rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-amber-300">
+            {project.deliveryReminder}
+          </span>
+        ) : (
+          <span className="text-sm text-zinc-400">No reminder</span>
+        ),
+    });
+  } else {
+    columns.push(
+      {
+        key: "taxInvoice",
+        label: "Download Tax Invoice",
+        align: "center",
+        render: () => <NoDoc />,
+      },
+      {
+        key: "dispatchDocs",
+        label: "Download Dispatch docs",
+        align: "center",
+        render: () => <NoDoc />,
+      },
+      {
+        key: "paymentStatus",
+        label: "Payment Status",
+        width: "170px",
+        align: "center",
+        render: (project) => {
+          const status = project.financeData?.paymentStatus || "PENDING";
+
+          return (
+            <span className="inline-flex rounded-full border border-zinc-700/70 bg-zinc-800/70 px-3 py-1.5 text-xs font-semibold text-zinc-200">
+              {status === "PENDING" ? "Pending" : status}
+            </span>
+          );
+        },
+      },
+      {
+        key: "paymentDetails",
+        label: "Payment Details",
+        align: "left",
+        width: "270px",
+        render: (project) => {
+          const docs = project.financeData?.paymentDetails || [];
+          const key = `payment-${project._id}`;
+
+          return (
+            <div className="flex min-w-[230px] flex-col gap-2.5">
+              {docs.length === 0 ? (
+                <NoDoc />
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {docs.map((doc) => (
+                    <div
+                      key={doc.key}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span
+                        className="max-w-[150px] truncate text-sm text-zinc-300"
+                        title={doc.originalName}
+                      >
+                        {doc.originalName}
+                      </span>
+
+                      <FileAction
+                        doc={doc}
+                        label="payment details"
+                        onView={onViewProjectDoc}
+                        onDownload={onDownloadProjectDoc}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-semibold text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300">
+                {busyKey === key ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <FilePlus2 size={14} />
+                )}
+
+                {busyKey === key ? "Uploading…" : "Upload"}
+
+                <input
+                  type="file"
+                  className="hidden"
+                  disabled={busyKey === key}
+                  onChange={(event) =>
+                    onUploadPaymentDetails?.(project._id, event)
+                  }
+                />
+              </label>
+            </div>
+          );
+        },
+      }
+    );
+  }
 
   return (
     <DataTable
       columns={columns}
       rows={projects}
       loading={loading}
-      skeletonRows={3}
-      caption="Project directory"
+      skeletonRows={4}
+      minWidth={isDelivered ? "1850px" : "1400px"}
+      caption={isDelivered ? "Delivered projects" : "Ongoing projects"}
       empty={
         <span className="inline-flex items-center gap-2">
-          <FolderKanban size={16} />
-          No active projects found.
+          <FolderKanban size={17} />
+          {isDelivered
+            ? "No delivered projects yet."
+            : "No ongoing projects yet."}
         </span>
       }
     />
   );
 }
+
 
 const fileTone = (name = "") => {
   const ext = name.split(".").pop()?.toLowerCase();

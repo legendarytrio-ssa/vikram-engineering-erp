@@ -46,11 +46,6 @@ const DOC_GROUPS = [
     empty: "No tender documents attached.",
   },
   {
-    key: "applicationDocs",
-    label: "CEO application documents",
-    empty: "No application documents uploaded yet.",
-  },
-  {
     key: "poDocs",
     label: "Purchase orders",
     empty: "No purchase order documents uploaded yet.",
@@ -287,7 +282,7 @@ function EditModal({
               />
             </div>
             <p className="text-[11px] leading-5 text-zinc-500">
-              Title and description edits are saved locally for this test workflow.
+              Title and description changes are saved to the shared tender record.
               Document add/delete actions use the existing backend routes immediately.
             </p>
           </div>
@@ -309,17 +304,7 @@ function EditModal({
               <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
                 Other tender documents
               </p>
-              <p className="mt-1 text-[11px] text-zinc-500">
-                CEO application documents can be removed here. Purchase orders are read only.
-              </p>
             </div>
-            <DocumentTable
-              docs={tender.applicationDocs || []}
-              caption="CEO application documents"
-              empty="No application documents uploaded yet."
-              onDownload={onDownload}
-              onDelete={(doc) => onDeleteFile(tender._id, doc.key)}
-            />
             <DocumentTable
               docs={tender.poDocs || []}
               caption="Purchase orders (read only)"
@@ -553,6 +538,7 @@ export default function TenderDirectory() {
     openLostBidModal,
     cancelLostBid,
     confirmLostBid,
+    setTenders,
   } = useSalesWorkspace();
 
   const [query, setQuery] = useState("");
@@ -641,16 +627,24 @@ export default function TenderDirectory() {
     }
   };
 
-  const handleSaveEdit = (patch) => {
+  const handleSaveEdit = async (patch) => {
     if (!editTender) return;
-    setTestState((previous) => ({
-      ...previous,
-      edits: {
-        ...previous.edits,
-        [editTender._id]: { ...(previous.edits?.[editTender._id] || {}), ...patch },
-      },
-    }));
-    setEditTender(null);
+    try {
+      const res = await salesApi.patch(`/tenders/${editTender._id}`, patch);
+      const updatedTender = res.data.tender;
+      setTenders((previous) => previous.map((tender) =>
+        tender._id === updatedTender._id ? updatedTender : tender,
+      ));
+      setTestState((previous) => {
+        const edits = { ...previous.edits };
+        delete edits[editTender._id];
+        return { ...previous, edits };
+      });
+      setEditTender(null);
+    } catch (error) {
+      console.error("Failed to save tender details", error);
+      window.alert(error.response?.data?.error || "Could not save tender details. Please try again.");
+    }
   };
 
   const handleDealAccepted = async (tender) => {

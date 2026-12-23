@@ -20,11 +20,11 @@ export default function DataTable({
   minWidth = "720px",
   caption,
 }) {
-  const cellPadding = dense ? "px-3 py-2" : "px-4 py-3";
+  const cellPadding = dense ? "px-3 py-3" : "px-4 py-4";
 
   return (
     <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/50 shadow-lg shadow-black/10">
-      <table className="w-full border-collapse text-sm" style={{ minWidth }}>
+      <table className="w-full border-collapse text-base" style={{ minWidth }}>
         {caption && <caption className="sr-only">{caption}</caption>}
 
         <thead>
@@ -33,7 +33,7 @@ export default function DataTable({
               <th
                 key={column.key}
                 scope="col"
-                className={`${cellPadding} text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500 ${
+                className={`${cellPadding} text-xs font-semibold uppercase tracking-[0.12em] text-zinc-400 ${
                   alignClass[column.align || "left"]
                 } ${column.className || ""}`}
                 style={column.width ? { width: column.width } : undefined}
@@ -47,22 +47,25 @@ export default function DataTable({
         <tbody>
           {loading ? (
             Array.from({ length: skeletonRows }).map((_, rowIndex) => (
-              <tr key={`skeleton-${rowIndex}`} className="border-b border-zinc-800/60 last:border-0">
+              <tr
+                key={`skeleton-${rowIndex}`}
+                className="border-b border-zinc-800/60 last:border-0"
+              >
                 {columns.map((column) => (
                   <td key={column.key} className={cellPadding}>
-                    <div className="skeleton h-3 w-full max-w-[180px] rounded-full bg-zinc-800/70" />
+                    <div className="skeleton h-4 w-full max-w-[180px] rounded-full bg-zinc-800/70" />
                   </td>
                 ))}
               </tr>
             ))
           ) : rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-5 py-12 text-center">
+              <td colSpan={columns.length} className="px-5 py-12 text-center text-sm text-zinc-400">
                 {empty}
               </td>
             </tr>
           ) : (
-            rows.map((row) => {
+            rows.map((row, index) => {
               const key = rowKey(row);
               const interactive = Boolean(onRowClick);
 
@@ -95,11 +98,11 @@ export default function DataTable({
                   {columns.map((column) => (
                     <td
                       key={column.key}
-                      className={`${cellPadding} align-middle text-zinc-300 ${
+                      className={`${cellPadding} align-middle text-sm text-zinc-300 ${
                         alignClass[column.align || "left"]
                       } ${column.className || ""}`}
                     >
-                      {column.render ? column.render(row) : row[column.key]}
+                      {column.render ? column.render(row, index) : row[column.key]}
                     </td>
                   ))}
                 </tr>
