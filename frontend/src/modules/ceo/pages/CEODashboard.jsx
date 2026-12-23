@@ -2,7 +2,17 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Tabs, Tab, Box, Paper, Chip, Button, CircularProgress } from '@mui/material';
-import { ShieldAlert, Globe, CheckCircle2, XCircle, ArrowRightCircle, FolderPlus, FileUp, Download, Eye, FilePlus2, Home } from 'lucide-react';
+import {
+  ShieldAlert,
+  Globe,
+  CheckCircle2,
+  XCircle,
+  ArrowRightCircle,
+  FileUp,
+  Download,
+  Eye,
+  Home,
+} from 'lucide-react';
 import salesApi, { apiClient } from '../../sales/services/salesApi';
 import ProjectTelemetryModal from '../components/ProjectTelemetryModal';
 
@@ -19,8 +29,6 @@ export default function CEODashboard() {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // States for Modals and Uploads
-  const [appFileSelections, setAppFileSelections] = useState({});
   const [isUploading, setIsUploading] = useState(false);
   const [telemetryProject, setTelemetryProject] = useState(null);
 
@@ -47,8 +55,8 @@ export default function CEODashboard() {
     fetchDashboardData();
   }, []);
 
-  const pendingTenders = tenders.filter(t => t.status === "PENDING");
-  const poIssuedTenders = tenders.filter(t => t.status === "PO_ISSUED");
+  // Only tenders whose PO package Sales submitted are awaiting CEO approval.
+  const pendingApprovals = tenders.filter((t) => t.status === "PO_ISSUED");
 
   // --- FILE HANDLING (VIEW & DOWNLOAD) ---
   const handleDownloadFile = async (fileKey, originalName) => {
@@ -80,14 +88,14 @@ export default function CEODashboard() {
 
     const formData = new FormData();
     formData.append("targetVault", targetVault);
-    Array.from(e.target.files).forEach(f => formData.append("projectDocs", f));
+    Array.from(e.target.files).forEach((f) => formData.append("projectDocs", f));
 
     setIsUploading(true);
     try {
       const res = await apiClient.post(`/projects/${projectId}/files`, formData);
 
       // Update the projects state to instantly show the new file
-      setProjects(prev => prev.map(p => p._id === projectId ? res.data : p));
+      setProjects((prev) => prev.map((p) => (p._id === projectId ? res.data : p)));
 
       // If modal is open, update the modal's state too
       if (telemetryProject && telemetryProject._id === projectId) {
@@ -105,28 +113,9 @@ export default function CEODashboard() {
   const handleAction = async (id, action) => {
     try {
       setIsUploading(true);
-
-      if (action === 'convert') {
-        await salesApi.post(`/tenders/${id}/convert`);
-      } else if (action === 'approve') {
-        const files = appFileSelections[id] || [];
-        if (files.length > 0) {
-          const formData = new FormData();
-          files.forEach(f => formData.append("applicationDocs", f));
-          await salesApi.patch(`/tenders/${id}/approve`, formData);
-        } else {
-          await salesApi.patch(`/tenders/${id}/approve`);
-        }
-      } else {
-        await salesApi.patch(`/tenders/${id}/${action}`);
-      }
-
-      setTenders(prev => prev.filter(t => t._id !== id));
-
-      if (action === 'convert') {
-        fetchDashboardData();
-        setActiveTab(2);
-      }
+      const res = await salesApi.patch(`/tenders/${id}/${action}`);
+      const updated = res.data.tender || res.data;
+      setTenders((prev) => prev.map((t) => (t._id === id ? updated : t)));
     } catch (error) {
       console.error(`Failed to ${action} tender`, error);
       alert(`Failed to ${action} tender. Check console.`);
@@ -136,23 +125,14 @@ export default function CEODashboard() {
   };
 
   // --- REUSABLE UI COMPONENT: SCROLL-SAFE DOCUMENT LIST ---
-  // Added max-h-[220px] and overflow-y-auto to fix the UI breaking issue
-  const DocumentList = ({ title, docs, onUpload, uploadLabel }) => {
+  const DocumentList = ({ title, docs }) => {
     const safeDocs = Array.isArray(docs) ? docs : [];
 
     return (
       <div className="mt-5 border-t border-zinc-800/50 pt-4">
-        <div className="flex items-center justify-between mb-3">
-          <span className="block text-xs font-bold text-zinc-500 tracking-wider uppercase">{title}</span>
-
-          {onUpload && (
-            <label className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300 transition-colors">
-              <FilePlus2 size={14} />
-              {isUploading ? "Wait..." : (uploadLabel || "Add File")}
-              <input type="file" multiple className="hidden" disabled={isUploading} onChange={onUpload} />
-            </label>
-          )}
-        </div>
+        <span className="mb-3 block text-xs font-bold text-zinc-500 tracking-wider uppercase">
+          {title}
+        </span>
 
         <div className="grid max-h-56 gap-2 overflow-y-auto pr-2 custom-scrollbar sm:grid-cols-2">
           {safeDocs.length === 0 ? (
@@ -182,7 +162,7 @@ export default function CEODashboard() {
 
   // Find the originating tender for the selected project to pull legacy bidding docs
   const activeTenderData = telemetryProject
-    ? tenders.find(t => t._id === (telemetryProject.tender?._id || telemetryProject.tender))
+    ? tenders.find((t) => t._id === (telemetryProject.tender?._id || telemetryProject.tender))
     : null;
 
   return (
@@ -210,7 +190,7 @@ export default function CEODashboard() {
               Executive Oversight
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-              Tender sanctioning pipeline and cross-departmental project telemetry.
+              Tender approvals and cross-departmental project telemetry.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -252,8 +232,7 @@ export default function CEODashboard() {
               '& .MuiTabs-scrollButtons': { color: '#cbd5e1' },
             }}
           >
-            <Tab icon={<ShieldAlert className="mb-1 h-5 w-5" />} label="Sanctioning Engine" />
-            <Tab icon={<FolderPlus className="mb-1 h-5 w-5" />} label="Project Conversion" />
+            <Tab icon={<ShieldAlert className="mb-1 h-5 w-5" />} label="Pending Tender Approvals" />
             <Tab icon={<Globe className="mb-1 h-5 w-5" />} label="Global Project Overview" />
           </Tabs>
         </Paper>
@@ -261,113 +240,75 @@ export default function CEODashboard() {
         <Box className="relative min-h-0 w-full">
           <AnimatePresence mode="wait" initial={false}>
 
-            {/* 1. SANCTIONING ENGINE (Pending Tenders) */}
+            {/* 1. PENDING TENDER APPROVALS (PO packages sent by Sales) */}
             {activeTab === 0 && (
-              // ... (Keep existing Sanctioning Engine code here) ...
-              <motion.div key="sanctioning" variants={tabVariants} initial="hidden" animate="visible" exit="exit" className="relative w-full">
+              <motion.div key="approvals" variants={tabVariants} initial="hidden" animate="visible" exit="exit" className="relative w-full">
                 <Paper className="!rounded-2xl !border !border-slate-800/90 !bg-slate-900/85 !p-4 shadow-[0_24px_80px_-45px_rgba(0,0,0,0.95)] sm:!p-6 lg:!p-8">
                   <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 className="text-xl font-bold text-white">Tenders Awaiting Approval</h2>
-                    <Chip label={`${pendingTenders.length} Pending`} size="small" className="!bg-amber-500/10 !text-amber-500 !border !border-amber-500/20" />
+                    <div>
+                      <h2 className="text-xl font-bold text-white">Pending Tender Approvals</h2>
+                      <p className="text-xs text-zinc-400 mt-1">
+                        Review the winning PO and tender documents submitted by Sales before project initiation.
+                      </p>
+                    </div>
+                    <Chip label={`${pendingApprovals.length} Awaiting`} size="small" className="!bg-amber-500/10 !text-amber-400 !border !border-amber-500/20" />
                   </div>
 
                   {loading ? (
                     <div className="flex justify-center py-12"><CircularProgress size={30} sx={{ color: '#f59e0b' }} /></div>
                   ) : (
                     <div className="space-y-6">
-                      {pendingTenders.map((tender) => {
-                        const selectedFiles = appFileSelections[tender._id] || [];
-                        return (
-                          <div key={tender._id} className="p-4 sm:p-6 rounded-xl border border-slate-700/70 bg-slate-950/55 transition-all">
-                            <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                              <div className="flex-1">
-                                <div className="flex flex-wrap items-center gap-3 mb-2">
-                                  <span className="font-mono text-sm font-bold text-amber-400">{tender.code}</span>
-                                  <Chip label={tender.category} size="small" className="!bg-zinc-800 !text-zinc-300" />
-                                </div>
-                                <h3 className="text-lg font-semibold text-white">{tender.title}</h3>
-                                <DocumentList title="Initial Sales Documents" docs={tender.tenderDocs} />
-                              </div>
-
-                              <div className="flex flex-col gap-3 w-full shrink-0 md:w-[280px] bg-slate-950/70 p-4 rounded-xl border border-slate-800">
-                                <span className="text-xs font-semibold text-zinc-300">ATTACH APPLICATION DOCS</span>
-                                <label className="flex flex-col items-center justify-center rounded-lg border border-dashed border-zinc-700 bg-zinc-950 py-4 cursor-pointer hover:border-emerald-500/50 transition">
-                                  <FilePlus2 size={20} className="mb-2 text-zinc-500" />
-                                  <span className="text-xs text-zinc-400">{selectedFiles.length > 0 ? `${selectedFiles.length} file(s) selected` : "Browse files"}</span>
-                                  <input type="file" multiple className="hidden" disabled={isUploading} onChange={(e) => setAppFileSelections(prev => ({ ...prev, [tender._id]: Array.from(e.target.files) }))} />
-                                </label>
-                                <div className="flex items-center gap-2 mt-2">
-                                  <Button onClick={() => handleAction(tender._id, 'reject')} disabled={isUploading} variant="outlined" className="!text-rose-400 !border-rose-500/50 hover:!bg-rose-500/10 flex-1">
-                                    <XCircle className="w-4 h-4 mr-1" /> Discard
-                                  </Button>
-                                  <Button onClick={() => handleAction(tender._id, 'approve')} disabled={isUploading} variant="contained" className="!bg-emerald-500 hover:!bg-emerald-600 !text-zinc-900 !font-bold flex-1">
-                                    <CheckCircle2 className="w-4 h-4 mr-1" /> Approve
-                                  </Button>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                      {pendingTenders.length === 0 && <div className="text-center py-12 text-zinc-500">No pending tenders requiring sanction.</div>}
-                    </div>
-                  )}
-                </Paper>
-              </motion.div>
-            )}
-
-            {/* 2. PROJECT CONVERSION (PO Issued Tenders) */}
-            {activeTab === 1 && (
-              // ... (Keep existing Project Conversion code here) ...
-              <motion.div key="conversion" variants={tabVariants} initial="hidden" animate="visible" exit="exit" className="relative w-full">
-                <Paper className="!rounded-2xl !border !border-slate-800/90 !bg-slate-900/85 !p-4 shadow-[0_24px_80px_-45px_rgba(0,0,0,0.95)] sm:!p-6 lg:!p-8">
-                  <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <h2 className="text-xl font-bold text-white">Ready for Project Conversion</h2>
-                      <p className="text-xs text-zinc-400 mt-1">Review the Purchase Orders from Sales before finalizing Project Creation.</p>
-                    </div>
-                    <Chip label={`${poIssuedTenders.length} Awaiting`} size="small" className="!bg-blue-500/10 !text-blue-400 !border !border-blue-500/20" />
-                  </div>
-
-                  {loading ? (
-                    <div className="flex justify-center py-12"><CircularProgress size={30} sx={{ color: '#3b82f6' }} /></div>
-                  ) : (
-                    <div className="space-y-6">
-                      {poIssuedTenders.map((tender) => (
-                        <div key={tender._id} className="p-4 sm:p-6 rounded-xl border border-cyan-900/40 bg-cyan-950/20 transition-all">
+                      {pendingApprovals.map((tender) => (
+                        <div key={tender._id} className="p-4 sm:p-6 rounded-xl border border-slate-700/70 bg-slate-950/55 transition-all">
                           <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
                             <div className="flex-1">
                               <div className="flex flex-wrap items-center gap-3 mb-2">
                                 <span className="font-mono text-sm font-bold text-amber-400">{tender.code}</span>
-                                <Chip label="PO SECURED" size="small" className="!bg-blue-900/50 !text-blue-300 font-bold" />
+                                <Chip label={tender.category} size="small" className="!bg-zinc-800 !text-zinc-300" />
+                                {tender.client?.name && (
+                                  <span className="text-xs text-slate-400">{tender.client.name}</span>
+                                )}
                               </div>
                               <h3 className="text-lg font-semibold text-white">{tender.title}</h3>
 
                               <DocumentList title="1. Sales Bidding Docs" docs={tender.tenderDocs} />
-                              <DocumentList title="2. CEO Application Docs" docs={tender.applicationDocs} />
                               <DocumentList title="3. Winning Purchase Orders (PO)" docs={tender.poDocs} />
                             </div>
 
                             <div className="flex flex-col gap-3 w-full shrink-0 md:w-[200px]">
-                              <Button onClick={() => handleAction(tender._id, 'reject')} disabled={isUploading} variant="outlined" className="!text-rose-400 !border-rose-500/50 hover:!bg-rose-500/10 w-full">
-                                <XCircle className="w-4 h-4 mr-2" /> Reject PO
+                              <Button
+                                onClick={() => handleAction(tender._id, 'reject')}
+                                disabled={isUploading}
+                                variant="outlined"
+                                className="!text-rose-400 !border-rose-500/50 hover:!bg-rose-500/10 w-full"
+                              >
+                                <XCircle className="w-4 h-4 mr-2" /> Reject
                               </Button>
-                              <Button onClick={() => handleAction(tender._id, 'convert')} disabled={isUploading} variant="contained" className="!bg-blue-600 hover:!bg-blue-500 !text-white !font-bold w-full">
-                                <FolderPlus className="w-4 h-4 mr-2" /> Create Active Project
+                              <Button
+                                onClick={() => handleAction(tender._id, 'approve')}
+                                disabled={isUploading}
+                                variant="contained"
+                                className="!bg-emerald-500 hover:!bg-emerald-600 !text-zinc-900 !font-bold w-full"
+                              >
+                                <CheckCircle2 className="w-4 h-4 mr-2" /> Approve
                               </Button>
                             </div>
                           </div>
                         </div>
                       ))}
-                      {poIssuedTenders.length === 0 && <div className="text-center py-12 text-zinc-500">No tenders currently awaiting project conversion.</div>}
+                      {pendingApprovals.length === 0 && (
+                        <div className="text-center py-12 text-zinc-500">
+                          No tenders currently awaiting CEO approval.
+                        </div>
+                      )}
                     </div>
                   )}
                 </Paper>
               </motion.div>
             )}
 
-            {/* 3. GLOBAL OVERVIEW (Active Projects) */}
-            {activeTab === 2 && (
+            {/* 2. GLOBAL PROJECT OVERVIEW (Active Projects) */}
+            {activeTab === 1 && (
               <motion.div key="overview" variants={tabVariants} initial="hidden" animate="visible" exit="exit" className="relative w-full">
                 <Paper className="!rounded-2xl !border !border-slate-800/90 !bg-slate-900/85 !p-4 shadow-[0_24px_80px_-45px_rgba(0,0,0,0.95)] sm:!p-6 lg:!p-8">
                   <div className="flex flex-col gap-3 mb-6 sm:flex-row sm:items-center sm:justify-between">
@@ -418,7 +359,6 @@ export default function CEODashboard() {
         onViewFile={handleViewFile}
         onDownloadFile={handleDownloadFile}
       />
-
     </div>
   );
 }

@@ -13,11 +13,10 @@ const TenderSchema = new Schema(
     client: { type: oid, ref: "Client", required: true, index: true }, // replaces PartyType + PartyName
     // File Vaults
     tenderDocs: [AttachmentSchema],        // Initial bidding specs uploaded by Sales
-    applicationDocs: [AttachmentSchema],   // Bid documents produced by CEO
     poDocs: [AttachmentSchema],            // Winning Purchase Orders uploaded by Sales
     status: {
       type: String,
-      enum: ["PENDING", "APPLIED", "PO_ISSUED", "LIVE", "REJECTED"],
+      enum: ["PENDING", "APPLIED", "PO_ISSUED", "CEO_APPROVED", "LIVE", "REJECTED"],
       default: "PENDING",
       index: true,
     },

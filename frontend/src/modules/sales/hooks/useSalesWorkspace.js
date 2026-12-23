@@ -24,6 +24,7 @@ export default function useSalesWorkspace() {
   const [busyKey, setBusyKey] = useState(null);
 
   const [poFileSelections, setPoFileSelections] = useState({});
+  const [projectDocSelections, setProjectDocSelections] = useState({});
 
   const [lostBidTender, setLostBidTender] = useState(null);
   const [lostBidError, setLostBidError] = useState("");
@@ -233,6 +234,77 @@ export default function useSalesWorkspace() {
     [poFileSelections],
   );
 
+  const handleAcceptDeal = useCallback(async (tenderId) => {
+    setBusyKey(`accept-${tenderId}`);
+    try {
+      const res = await salesApi.patch(`/tenders/${tenderId}/accept-deal`);
+      const updated = res.data.tender || res.data;
+
+      setTenders((previous) =>
+        previous.map((tender) => (tender._id === tenderId ? updated : tender)),
+      );
+      setDealByTender((previous) => ({ ...previous, [tenderId]: "ACCEPTED" }));
+      return updated;
+    } catch (error) {
+      console.error("Failed to accept deal", error);
+      throw error;
+    } finally {
+      setBusyKey(null);
+    }
+  }, []);
+
+  const handleProjectDocChange = useCallback((event, tenderId) => {
+    const files = event.target.files;
+    if (files) {
+      setProjectDocSelections((previous) => ({
+        ...previous,
+        [tenderId]: Array.from(files),
+      }));
+    }
+  }, []);
+
+  const handleInitiateProject = useCallback(
+    async (tenderId) => {
+      const files = projectDocSelections[tenderId];
+      if (!files || files.length === 0) {
+        alert("Please upload at least one project initiation document.");
+        return;
+      }
+
+      const formData = new FormData();
+      files.forEach((file) => formData.append("projectDocs", file));
+
+      setBusyKey(`convert-${tenderId}`);
+      try {
+        const res = await salesApi.post(`/tenders/${tenderId}/convert`, formData);
+        setTenders((previous) =>
+          previous.map((tender) =>
+            tender._id === tenderId ? res.data.tender : tender,
+          ),
+        );
+        setProjects((previous) => [
+          res.data.project,
+          ...previous.filter((project) => project._id !== res.data.project?._id),
+        ]);
+        setProjectDocSelections((previous) => {
+          const next = { ...previous };
+          delete next[tenderId];
+          return next;
+        });
+        return res.data;
+      } catch (error) {
+        console.error("Failed to initiate project", error);
+        alert(
+          error.response?.data?.error || "Failed to initiate project. Check console.",
+        );
+        throw error;
+      } finally {
+        setBusyKey(null);
+      }
+    },
+    [projectDocSelections],
+  );
+
   const openLostBidModal = useCallback((tender) => {
     setLostBidError("");
     setLostBidTender(tender);
@@ -326,6 +398,7 @@ export default function useSalesWorkspace() {
     activeProject,
     busyKey,
     poFileSelections,
+    projectDocSelections,
     lostBidTender,
     lostBidError,
     negotiationByTender,
@@ -338,6 +411,9 @@ export default function useSalesWorkspace() {
     handleDeleteTenderFile,
     handlePoFileChange,
     handleSendToCEO,
+    handleAcceptDeal,
+    handleProjectDocChange,
+    handleInitiateProject,
     openLostBidModal,
     cancelLostBid,
     confirmLostBid,

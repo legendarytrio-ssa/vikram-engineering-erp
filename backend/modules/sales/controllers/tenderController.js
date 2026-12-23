@@ -70,7 +70,7 @@ export const createTenders = async (req, res) => {
     }
 
     // 3. Validate status if provided
-    const allowedStatuses = ["PENDING", "APPLIED", "LIVE", "REJECTED"];
+    const allowedStatuses = ["PENDING", "APPLIED", "PO_ISSUED", "CEO_APPROVED", "LIVE", "REJECTED"];
     if (status && !allowedStatuses.includes(status)) {
       return res.status(400).json({
         error: `Invalid status. Allowed values: ${allowedStatuses.join(", ")}.`,
@@ -98,11 +98,9 @@ export const createTenders = async (req, res) => {
 
     // 7. Handle file uploads concurrently
     const tenderFiles = req.files?.tenderDocs || [];
-    const applicationFiles = req.files?.applicationDocs || [];
 
-    const [tenderDocsMetadata, applicationDocsMetadata] = await Promise.all([
+    const [tenderDocsMetadata] = await Promise.all([
       uploadFilesToTigris(tenderFiles, `tenders/${code}/tenderDocs`),
-      uploadFilesToTigris(applicationFiles, `tenders/${code}/applicationDocs`),
     ]);
 
     // 8. Create the tender (now passing the parsed 'others' object)
@@ -113,7 +111,6 @@ export const createTenders = async (req, res) => {
       description,
       client,
       tenderDocs: tenderDocsMetadata,
-      applicationDocs: applicationDocsMetadata,
       status: "PENDING",
       others, 
     });
@@ -210,7 +207,7 @@ export const deleteTenderFile = async (req, res) => {
     // 2. Remove from MongoDB array
     const updatedTender = await Tender.findByIdAndUpdate(
       id,
-      { $pull: { tenderDocs: { key: fileKey }, applicationDocs: { key: fileKey } } },
+      { $pull: { tenderDocs: { key: fileKey } } },
       { new: true }
     ).populate("client");
 
@@ -236,28 +233,7 @@ export const getTenderFileUrl = async (req, res) => {
   }
 };
 
-// CEO Action: Approve Tender for Bidding
-// export const approveTender = async (req, res) => {
-//   try {
-//     const { id } = req.params;
-    
-//     const tender = await Tender.findById(id);
-//     if (!tender) return res.status(404).json({ error: "Tender not found." });
-//     if (tender.status !== "PENDING") {
-//       return res.status(400).json({ error: "Only PENDING tenders can be approved." });
-//     }
-
-//     // Changing to APPLIED indicates the CEO approved it and it is out for bidding
-//     tender.status = "APPLIED";
-//     const updatedTender = await tender.save();
-
-//     return res.status(200).json({ message: "Tender approved for bidding.", tender: updatedTender });
-//   } catch (error) {
-//     return res.status(500).json({ error: "Failed to approve tender." });
-//   }
-// };
-
-// CEO Action: Discard/Reject Tender
+// CEO / Sales Action: Discard or Mark Bid Lost
 export const rejectTender = async (req, res) => {
   try {
     const { id } = req.params;
@@ -274,17 +250,53 @@ export const rejectTender = async (req, res) => {
   }
 };
 
-// CEO Action: Win Bid & Convert to Active Project
+// Sales Action: Accept the won bid -> APPLIED (PO upload & CEO submission open)
+export const acceptDeal = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const tender = await Tender.findById(id);
+    if (!tender) return res.status(404).json({ error: "Tender not found." });
+    if (tender.status !== "PENDING") {
+      return res.status(400).json({ error: "Only PENDING tenders can have their deal accepted." });
+    }
+
+    tender.status = "APPLIED";
+    const updatedTender = await tender.save();
+
+    return res.status(200).json({
+      message: "Deal accepted. Upload the PO and send it to the CEO for approval.",
+      tender: updatedTender,
+    });
+  } catch (error) {
+    console.error("Accept deal error:", error);
+    return res.status(500).json({ error: "Failed to accept deal." });
+  }
+};
+
+// Sales Action: Initiate the project with required docs once the CEO has approved -> LIVE
 export const convertToProject = async (req, res) => {
   const session = await mongoose.startSession();
   session.startTransaction();
 
   try {
     const { id } = req.params;
-    
+
     const tender = await Tender.findById(id).session(session);
     if (!tender) throw new Error("Tender not found.");
-    if (tender.status !== "PO_ISSUED") throw new Error("Only tenders with an issued PO can be converted to Live Projects.");
+    if (tender.status !== "CEO_APPROVED") {
+      throw new Error("Only CEO-approved tenders can be converted to Live Projects.");
+    }
+
+    const projectFiles = req.files?.projectDocs || [];
+    if (projectFiles.length === 0) {
+      throw new Error("Project initiation documents are required.");
+    }
+
+    const projectDocsMetadata = await uploadFilesToTigris(
+      projectFiles,
+      `projects/${tender.code}/salesData`
+    );
 
     // 1. Generate new Project record matching the ProjectSchema
     const newProject = new Project({
@@ -292,13 +304,13 @@ export const convertToProject = async (req, res) => {
       projectName: tender.title,
       tender: tender._id,
       client: tender.client,
-      status: "ACTIVE", 
-      
-      // Initialize the department vaults
-      salesData: { documents: [] },
+      status: "ACTIVE",
+
+      // Initialize the department vaults, carrying over the sales initiation docs
+      salesData: { documents: projectDocsMetadata },
       operationsData: { qcDocuments: [], purchaseDocuments: [] },
       financeData: { documents: [] },
-      
+
       // Preserve the tender category dynamically in the others Map
       others: { tenderCategory: tender.category }
     });
@@ -307,30 +319,27 @@ export const convertToProject = async (req, res) => {
 
     // 2. Update Tender to LIVE
     tender.status = "LIVE";
-    
-    // If your Tender schema includes the project reference, uncomment the next line:
-    // tender.project = savedProject._id; 
-    
     await tender.save({ session });
 
     await session.commitTransaction();
     session.endSession();
 
-    return res.status(200).json({ 
-      message: "Tender won! Project ID generated and isolated workspaces initialized.", 
-      project: savedProject 
+    return res.status(200).json({
+      message: "Project initiated and Tender is now Live.",
+      project: savedProject,
+      tender: tender
     });
   } catch (error) {
     await session.abortTransaction();
     session.endSession();
-    
+
     if (error.name === "ValidationError") {
-      return res.status(400).json({ 
-        error: "Project validation failed.", 
-        details: error.message 
+      return res.status(400).json({
+        error: "Project validation failed.",
+        details: error.message
       });
     }
-    
+
     return res.status(400).json({ error: error.message || "Failed to convert tender to project." });
   }
 };
@@ -363,7 +372,7 @@ export const markPoIssued = async (req, res) => {
     const updatedTender = await tender.save();
 
     return res.status(200).json({ 
-      message: "PO uploaded. Tender forwarded to CEO for project creation.", 
+      message: "PO uploaded. Tender forwarded to CEO for approval.",
       tender: updatedTender 
     });
   } catch (error) {
@@ -387,31 +396,26 @@ export const getTenderFileViewUrl = async (req, res) => {
   }
 };
 
-// --- CEO Action: Approve Tender & Upload Application Docs ---
+// --- CEO Action: Approve the submitted PO package ---
 export const approveTender = async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     const tender = await Tender.findById(id);
     if (!tender) return res.status(404).json({ error: "Tender not found." });
-    if (tender.status !== "PENDING") {
-      return res.status(400).json({ error: "Only PENDING tenders can be approved." });
+    if (tender.status !== "PO_ISSUED") {
+      return res.status(400).json({ error: "Only PO_ISSUED tenders can be approved by the CEO." });
     }
 
-    // Process any Application Documents uploaded by the CEO during approval
-    const appFiles = req.files?.applicationDocs || [];
-    if (appFiles.length > 0) {
-      const uploaderId = req.user?._id || undefined;
-      const appDocsMetadata = await uploadFilesToTigris(appFiles, `tenders/${tender.code}/applicationDocs`, uploaderId);
-      tender.applicationDocs.push(...appDocsMetadata);
-    }
-
-    // Changing to APPLIED indicates the CEO approved it and it is out for bidding
-    tender.status = "APPLIED";
+    tender.status = "CEO_APPROVED";
     const updatedTender = await tender.save();
 
-    return res.status(200).json({ message: "Tender approved for bidding.", tender: updatedTender });
+    return res.status(200).json({
+      message: "PO package approved. Sales can now initiate the project.",
+      tender: updatedTender,
+    });
   } catch (error) {
+    console.error("Approve tender error:", error);
     return res.status(500).json({ error: "Failed to approve tender." });
   }
 };

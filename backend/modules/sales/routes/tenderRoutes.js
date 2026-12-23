@@ -5,6 +5,7 @@ import {
   addTenderFiles,
   deleteTenderFile,
   getTenderFileUrl,
+  acceptDeal,
   approveTender,
   rejectTender,
   convertToProject,
@@ -28,9 +29,10 @@ router.get("/download-file", getTenderFileUrl);
 
 router.get("/view-file", getTenderFileViewUrl);
 
+router.patch("/:id/accept-deal", acceptDeal);
 router.patch("/:id/approve", upload.fields([{ name: "applicationDocs", maxCount: 10 }]), approveTender);
 router.patch("/:id/reject", rejectTender);
-router.post("/:id/convert", convertToProject);
+router.post("/:id/convert", upload.fields([{ name: "projectDocs", maxCount: 10 }]), convertToProject);
 
 router.post("/:id/po-issued", upload.fields([{ name: "poDocs", maxCount: 10 }]), markPoIssued);
 

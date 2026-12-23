@@ -7,7 +7,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-/** Confirmation dialog for marking an APPLIED tender as a lost bid. */
+/** Confirmation dialog for marking a PENDING tender as a lost bid. */
 export default function LostBidModal({
   tender,
   queuedPoCount = 0,
@@ -60,7 +60,7 @@ export default function LostBidModal({
             Mark this bid as lost?
           </h2>
           <p className="mt-1.5 text-sm leading-6 text-zinc-400">
-            This tender will leave <span className="text-zinc-200">Winning bids (awaiting PO)</span> and move to{" "}
+            This tender will leave the bidding pipeline and move to{" "}
             <span className="text-rose-300">REJECTED</span> status.
           </p>
 
@@ -82,7 +82,7 @@ export default function LostBidModal({
             <div className="mt-3.5 flex items-center gap-2 border-t border-zinc-800/80 pt-3">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.08em] text-sky-300">
                 <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                APPLIED
+                PENDING
               </span>
               <ArrowRight size={13} className="text-zinc-600" />
               <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.08em] text-rose-300">

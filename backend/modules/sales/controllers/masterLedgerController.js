@@ -82,27 +82,24 @@ export const getClientDashboard = async (req, res) => {
 export const addLedgerEntry = async (req, res) => {
   try {
     const { clientId } = req.params;
-    const { billOrChequeNo, date, debit = 0, credit = 0, notes, others } = req.body;
+    // Date is always auto-fetched on the server; custom fields are not accepted.
+    const { billOrChequeNo, debit = 0, credit = 0, notes } = req.body;
 
     if (!billOrChequeNo?.trim()) {
       return res.status(400).json({ error: "Bill No / Cheque No is required." });
     }
 
-    // Normalize notes object (supports { category, text } or plain string)
-    let normalizedNotes = { category: "NONE", text: "" };
+    // Only the note type is recorded (used for summary totals; never displayed in the ledger).
+    let noteCategory = "NONE";
     if (typeof notes === "string") {
-      normalizedNotes = { category: notes.trim() ? "OTHERS" : "NONE", text: notes.trim() };
+      noteCategory = notes.trim() || "NONE";
     } else if (notes && typeof notes === "object") {
-      const cat = notes.category || "NONE";
-      if (!ALLOWED_NOTE_CATEGORIES.includes(cat)) {
-        return res.status(400).json({
-          error: `Invalid note category. Allowed: ${ALLOWED_NOTE_CATEGORIES.join(", ")}`,
-        });
-      }
-      normalizedNotes = {
-        category: cat,
-        text: typeof notes.text === "string" ? notes.text.trim() : "",
-      };
+      noteCategory = notes.category || "NONE";
+    }
+    if (!ALLOWED_NOTE_CATEGORIES.includes(noteCategory)) {
+      return res.status(400).json({
+        error: `Invalid note category. Allowed: ${ALLOWED_NOTE_CATEGORIES.join(", ")}`,
+      });
     }
 
     const ledger = await MasterLedger.findOneAndUpdate(
@@ -114,11 +111,10 @@ export const addLedgerEntry = async (req, res) => {
     ledger.entries.push({
       slNo: ledger.entries.length + 1,
       billOrChequeNo: billOrChequeNo.trim(),
-      date: date ? new Date(date) : new Date(),
+      date: new Date(),
       debit: Number(debit) || 0,
       credit: Number(credit) || 0,
-      notes: normalizedNotes,
-      others: others && Object.keys(others).length > 0 ? others : undefined,
+      notes: { category: noteCategory, text: "" },
     });
 
     ledger.recalculate();

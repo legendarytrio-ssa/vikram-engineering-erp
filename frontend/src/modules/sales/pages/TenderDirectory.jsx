@@ -9,6 +9,7 @@ import {
   ClipboardList,
   Eye,
   FilePlus2,
+  FolderPlus,
   Handshake,
   Loader2,
   Pencil,
@@ -106,8 +107,11 @@ const displayStatus = (tender, dealState) => {
   if (!tender) return "PENDING";
   if (tender.status === "REJECTED") return "REJECTED";
   if (tender.status === "LIVE") return "LIVE";
-  // Test workflow: accepted deal on an approved (APPLIED) tender is treated as Live.
-  if (dealState === "ACCEPTED" && tender.status === "APPLIED") return "LIVE";
+  if (tender.status === "CEO_APPROVED") return "CEO_APPROVED";
+  if (tender.status === "PO_ISSUED") return "PO_ISSUED";
+  if (tender.status === "APPLIED") return "APPLIED";
+  // Test-only fallback for local deal state before backend persistence.
+  if (dealState === "ACCEPTED" && tender.status === "PENDING") return "APPLIED";
   return tender.status || "PENDING";
 };
 
@@ -532,6 +536,7 @@ export default function TenderDirectory() {
     activeTender,
     busyKey,
     poFileSelections,
+    projectDocSelections,
     lostBidTender,
     lostBidError,
     dealByTender,
@@ -542,6 +547,9 @@ export default function TenderDirectory() {
     handleDeleteTenderFile,
     handlePoFileChange,
     handleSendToCEO,
+    handleAcceptDeal,
+    handleProjectDocChange,
+    handleInitiateProject,
     openLostBidModal,
     cancelLostBid,
     confirmLostBid,
@@ -564,7 +572,9 @@ export default function TenderDirectory() {
   const getDeal = (tender) => {
     if (!tender) return null;
     if (tender.status === "REJECTED") return "REJECTED";
-    if (tender.status === "PO_ISSUED" || tender.status === "LIVE") return "ACCEPTED";
+    if (["APPLIED", "PO_ISSUED", "CEO_APPROVED", "LIVE"].includes(tender.status)) {
+      return "ACCEPTED";
+    }
     return dealByTender?.[tender._id] || testState.deals?.[tender._id] || null;
   };
 
@@ -643,12 +653,20 @@ export default function TenderDirectory() {
     setEditTender(null);
   };
 
-  const handleDealAccepted = (tender) => {
+  const handleDealAccepted = async (tender) => {
     setActionError("");
-    setTestState((previous) => ({
-      ...previous,
-      deals: { ...previous.deals, [tender._id]: "ACCEPTED" },
-    }));
+    try {
+      await handleAcceptDeal(tender._id);
+      setTestState((previous) => ({
+        ...previous,
+        deals: { ...previous.deals, [tender._id]: "ACCEPTED" },
+      }));
+      setActionTender(null);
+    } catch (err) {
+      setActionError(
+        err.response?.data?.error || "Could not mark this deal as accepted. Please try again.",
+      );
+    }
   };
 
   const handleDealRejected = (tender) => {
@@ -658,9 +676,9 @@ export default function TenderDirectory() {
 
   const handleSendForApproval = (tender) => {
     setActionError("");
-    if (tender.status !== "APPLIED" || getDeal(tender) !== "ACCEPTED") {
+    if (tender.status !== "APPLIED") {
       setActionError(
-        "Send for Approval is available only for Live tenders (Approved tenders with an accepted deal).",
+        "Send for Approval is available only after the deal is accepted (APPLIED).",
       );
       return;
     }
@@ -745,11 +763,8 @@ export default function TenderDirectory() {
       label: "Take Action",
       width: "170px",
       render: (tender) => {
-        const deal = getDeal(tender);
-        const isRejected = tender.status === "REJECTED" || deal === "REJECTED";
-        const isSent = tender.status === "PO_ISSUED" || tender.status === "LIVE";
         const hasPendingAction =
-          tender.status === "APPLIED" && deal !== "ACCEPTED";
+          tender.status === "PENDING" || tender.status === "APPLIED" || tender.status === "CEO_APPROVED";
 
         return (
           <button
@@ -760,7 +775,7 @@ export default function TenderDirectory() {
             <Settings2 size={14} />
             Manage
             <ArrowUpRight size={13} />
-            {hasPendingAction && !isRejected && !isSent && (
+            {hasPendingAction && (
               <span
                 className="ml-0.5 h-1.5 w-1.5 rounded-full bg-amber-400"
                 title="Action required"
@@ -782,21 +797,20 @@ export default function TenderDirectory() {
       label: "Send For Approval",
       align: "right",
       render: (tender) => {
-        const isLive =
-          tender.status === "APPLIED" && getDeal(tender) === "ACCEPTED";
-        const isSent = tender.status === "PO_ISSUED" || tender.status === "LIVE";
+        const canSend = tender.status === "APPLIED";
+        const isSent = ["PO_ISSUED", "CEO_APPROVED", "LIVE"].includes(tender.status);
 
         return (
           <button
             type="button"
             onClick={() => handleSendForApproval(tender)}
-            disabled={!isLive || isSent}
+            disabled={!canSend || isSent}
             title={
               isSent
                 ? "Already sent for approval"
-                : isLive
+                : canSend
                   ? "Open PO submission to send to CEO"
-                  : "Only available for Live tenders"
+                  : "Available after the deal is accepted"
             }
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
           >
@@ -1036,13 +1050,16 @@ export default function TenderDirectory() {
 
       {selectedActionTender && (() => {
         const tender = selectedActionTender;
+        const status = tender.status || "PENDING";
         const deal = getDeal(tender);
-        const isApproved = tender.status === "APPLIED";
-        const isLive = tender.status === "LIVE" || (isApproved && deal === "ACCEPTED");
-        const isRejected = tender.status === "REJECTED" || deal === "REJECTED";
-        const isSent = tender.status === "PO_ISSUED" || tender.status === "LIVE";
-        const dealDecided = Boolean(deal) || isSent;
-        const canSendForApproval = isApproved && deal === "ACCEPTED" && !isSent;
+        const isBidding = status === "PENDING";
+        const canAcceptDeal = isBidding && !deal;
+        const isApplied = status === "APPLIED";
+        const isPoIssued = status === "PO_ISSUED";
+        const isCeoApproved = status === "CEO_APPROVED";
+        const isLive = status === "LIVE";
+        const isRejected = status === "REJECTED";
+        const canNegotiate = isApplied || isLive;
 
         const cardClass =
           "flex flex-col justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4 transition hover:border-zinc-700 sm:p-5";
@@ -1087,6 +1104,12 @@ export default function TenderDirectory() {
               </header>
 
               <div className="space-y-5 p-5 sm:p-7">
+                {actionError && (
+                  <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+                    {actionError}
+                  </div>
+                )}
+
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-950/50 px-4 py-3">
                   <div>
                     <p className="text-xs font-medium text-zinc-300">Current workflow status</p>
@@ -1140,18 +1163,24 @@ export default function TenderDirectory() {
                         setActionTender(null);
                         setNegotiationTender(tender);
                       }}
-                      disabled={!isLive}
-                      title={isLive ? "Open negotiation window" : "Available only for Live tenders"}
+                      disabled={!canNegotiate}
+                      title={
+                        canNegotiate
+                          ? "Open negotiation window"
+                          : "Available after the deal is accepted"
+                      }
                       className={`${actionButtonClass} border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/15`}
                     >
                       <Handshake size={13} /> Open negotiation
                     </button>
-                    {!isLive && (
-                      <p className="text-[10px] text-zinc-600">Available when the tender is Live.</p>
+                    {!canNegotiate && (
+                      <p className="text-[10px] text-zinc-600">
+                        Available after the deal is accepted.
+                      </p>
                     )}
                   </article>
 
-                  {!dealDecided && isApproved && (
+                  {canAcceptDeal && (
                     <>
                       <article className={cardClass}>
                         <div className="flex items-start gap-3">
@@ -1161,19 +1190,22 @@ export default function TenderDirectory() {
                           <div>
                             <h3 className="text-sm font-semibold text-zinc-100">Deal accepted</h3>
                             <p className="mt-1 text-xs leading-5 text-zinc-500">
-                              Confirm that the tender deal has been accepted.
+                              Confirm that the bid was won. PO upload and CEO submission open next.
                             </p>
                           </div>
                         </div>
                         <button
                           type="button"
-                          onClick={() => {
-                            handleDealAccepted(tender);
-                            setActionTender(null);
-                          }}
+                          onClick={() => handleDealAccepted(tender)}
+                          disabled={busyKey === `accept-${tender._id}`}
                           className={`${actionButtonClass} border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15`}
                         >
-                          <CheckCircle2 size={13} /> Mark as accepted
+                          {busyKey === `accept-${tender._id}` ? (
+                            <Loader2 size={13} className="animate-spin" />
+                          ) : (
+                            <CheckCircle2 size={13} />
+                          )}
+                          Mark as accepted
                         </button>
                       </article>
 
@@ -1203,93 +1235,120 @@ export default function TenderDirectory() {
                     </>
                   )}
 
-                  {!dealDecided && !isApproved && (
+                  {isApplied && (
                     <article className={`${cardClass} sm:col-span-2`}>
                       <div className="flex items-start gap-3">
-                        <span className="rounded-xl bg-zinc-800 p-2.5 text-zinc-400">
+                        <span className="rounded-xl bg-violet-500/10 p-2.5 text-violet-400">
+                          <Send size={17} />
+                        </span>
+                        <div>
+                          <h3 className="text-sm font-semibold text-zinc-100">
+                            Send PO package to CEO
+                          </h3>
+                          <p className="mt-1 text-xs leading-5 text-zinc-500">
+                            Upload the winning PO and send it with the tender documents for CEO approval.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActionTender(null);
+                          handleSendForApproval(tender);
+                        }}
+                        className={`${actionButtonClass} border border-violet-500/30 bg-violet-500/10 text-violet-300 hover:bg-violet-500/15`}
+                      >
+                        <Send size={13} /> Upload PO &amp; send for approval
+                      </button>
+                    </article>
+                  )}
+
+                  {isPoIssued && (
+                    <article className={`${cardClass} sm:col-span-2`}>
+                      <div className="flex items-start gap-3">
+                        <span className="rounded-xl bg-amber-500/10 p-2.5 text-amber-400">
                           <ClipboardList size={17} />
                         </span>
                         <div>
-                          <h3 className="text-sm font-semibold text-zinc-100">Awaiting CEO approval</h3>
+                          <h3 className="text-sm font-semibold text-zinc-100">
+                            Awaiting CEO approval
+                          </h3>
                           <p className="mt-1 text-xs leading-5 text-zinc-500">
-                            Deal options open after this tender is approved (APPLIED).
+                            The PO and tender documents are with the CEO. Project initiation opens once approved.
                           </p>
                         </div>
                       </div>
                     </article>
                   )}
 
-                  {dealDecided && (
+                  {isCeoApproved && (
+                    <article className={`${cardClass} sm:col-span-2`}>
+                      <div className="flex items-start gap-3">
+                        <span className="rounded-xl bg-emerald-500/10 p-2.5 text-emerald-400">
+                          <FolderPlus size={17} />
+                        </span>
+                        <div>
+                          <h3 className="text-sm font-semibold text-zinc-100">
+                            Initiate project
+                          </h3>
+                          <p className="mt-1 text-xs leading-5 text-zinc-500">
+                            Upload the required project documents to create the project and move this tender to Live.
+                          </p>
+                        </div>
+                      </div>
+                      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950 px-3 py-3 text-xs font-medium text-zinc-300 transition hover:border-emerald-500/50">
+                        <FilePlus2 size={14} className="text-emerald-400" />
+                        {(projectDocSelections[tender._id] || []).length > 0
+                          ? `${projectDocSelections[tender._id].length} file(s) selected`
+                          : "Choose project documents"}
+                        <input
+                          type="file"
+                          multiple
+                          className="hidden"
+                          onChange={(event) => handleProjectDocChange(event, tender._id)}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleInitiateProject(tender._id)}
+                        disabled={busyKey === `convert-${tender._id}`}
+                        className={`${actionButtonClass} border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15`}
+                      >
+                        {busyKey === `convert-${tender._id}` ? (
+                          <Loader2 size={13} className="animate-spin" />
+                        ) : (
+                          <CheckCircle2 size={13} />
+                        )}
+                        Create project &amp; go Live
+                      </button>
+                    </article>
+                  )}
+
+                  {(isLive || isRejected) && (
                     <article className={`${cardClass} sm:col-span-2`}>
                       <div className="flex items-start gap-3">
                         <span
                           className={`rounded-xl p-2.5 ${
                             isRejected
                               ? "bg-rose-500/10 text-rose-400"
-                              : "bg-emerald-500/10 text-emerald-400"
+                              : "bg-teal-500/10 text-teal-400"
                           }`}
                         >
                           {isRejected ? <XCircle size={17} /> : <CheckCircle2 size={17} />}
                         </span>
                         <div>
                           <h3 className="text-sm font-semibold text-zinc-100">
-                            {isRejected ? "Bid lost" : "Deal accepted"}
+                            {isRejected ? "Bid lost" : "Live project"}
                           </h3>
                           <p className="mt-1 text-xs leading-5 text-zinc-500">
                             {isRejected
                               ? "This tender is marked as rejected."
-                              : isSent
-                                ? "PO submitted. Deal options are closed."
-                                : "Tender is Live. Negotiation and PO submission are available."}
+                              : "Project created. Deal options are closed and the tender is Live."}
                           </p>
                         </div>
                       </div>
                     </article>
                   )}
-
-                  <article className={`${cardClass} sm:col-span-2`}>
-                    <div className="flex items-start gap-3">
-                      <span className="rounded-xl bg-violet-500/10 p-2.5 text-violet-400">
-                        <Send size={17} />
-                      </span>
-                      <div>
-                        <h3 className="text-sm font-semibold text-zinc-100">
-                          CEO approval &amp; purchase order
-                        </h3>
-                        <p className="mt-1 text-xs leading-5 text-zinc-500">
-                          Continue the existing approval workflow by opening the PO submission panel.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActionTender(null);
-                        handleSendForApproval(tender);
-                      }}
-                      disabled={!canSendForApproval || busyKey === `po-${tender._id}`}
-                      title={
-                        isSent
-                          ? "Already sent for approval"
-                          : canSendForApproval
-                            ? "Open PO submission panel"
-                            : "Accept the approved tender first"
-                      }
-                      className={`${actionButtonClass} border border-violet-500/30 bg-violet-500/10 text-violet-300 hover:bg-violet-500/15`}
-                    >
-                      {busyKey === `po-${tender._id}` ? (
-                        <Loader2 size={13} className="animate-spin" />
-                      ) : (
-                        <Send size={13} />
-                      )}
-                      {isSent ? "Already submitted" : "Continue to PO submission"}
-                    </button>
-                    {!canSendForApproval && !isSent && (
-                      <p className="text-[10px] text-zinc-600">
-                        Available after an APPLIED tender is marked as accepted.
-                      </p>
-                    )}
-                  </article>
                 </div>
               </div>
 
