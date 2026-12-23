@@ -458,8 +458,7 @@ export function PoPanel({
         <h3 className="text-sm font-medium text-zinc-100">Upload winning purchase order</h3>
       </div>
       <p className="mt-1 text-xs leading-5 text-zinc-500">
-        Attach the signed PO to move this tender into project conversion, or mark the bid as
-        lost if no PO will be issued.
+        Attach the signed PO and send the package to the CEO for approval.
       </p>
 
       <label
@@ -586,13 +585,7 @@ export function TenderDrawer({
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-2">
-          {tender.status === "APPLIED" ? (
-            <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[10px] font-semibold tracking-[0.08em] text-amber-400">
-              CEO APPROVED
-            </span>
-          ) : (
-            <StatusPill status={tender.status} />
-          )}
+          <StatusPill status={tender.status} />
           <span className="rounded-full border border-zinc-800 bg-zinc-950/60 px-2.5 py-1 font-mono text-[11px] text-zinc-400">
             {tender.code}
           </span>

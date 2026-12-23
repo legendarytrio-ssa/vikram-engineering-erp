@@ -83,14 +83,6 @@ export default function ProjectTelemetryModal({
         emptyHint: "Awaiting sales bidding package",
       },
       {
-        id: "ceo-application",
-        group: "tender",
-        number: "02",
-        title: "CEO Application Docs",
-        docs: tender?.applicationDocs,
-        emptyHint: "Awaiting CEO application records",
-      },
-      {
         id: "winning-po",
         group: "tender",
         number: "03",

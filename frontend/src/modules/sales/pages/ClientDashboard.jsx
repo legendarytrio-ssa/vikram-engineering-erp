@@ -35,19 +35,19 @@ const formatPdfAmount = (val) =>
     maximumFractionDigits: 2,
   }).format(Number(val) || 0);
 
-// Build YYYY-MM-DD using the user's local date, not UTC.
-const getLocalDateString = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-};
+// Format server-generated timestamps using Indian Standard Time.
+const formatIndianDate = (date) => {
+  if (!date) return "—";
 
-const formatLedgerDate = (value) => {
-  if (!value) return "—";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString("en-IN");
+  const parsedDate = new Date(date);
+  if (Number.isNaN(parsedDate.getTime())) return "—";
+
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  }).format(parsedDate);
 };
 
 export default function ClientDashboard() {
@@ -62,7 +62,7 @@ export default function ClientDashboard() {
   const [editingOrder, setEditingOrder] = useState(false);
   const [orderInput, setOrderInput] = useState("");
 
-  // Add Ledger Entry form state. Date is generated automatically on submission.
+  // Add Ledger Entry form state. Date is generated automatically on the server.
   const [showEntryForm, setShowEntryForm] = useState(false);
   const [billOrChequeNo, setBillOrChequeNo] = useState("");
   const [debit, setDebit] = useState("");
@@ -87,7 +87,7 @@ export default function ClientDashboard() {
       console.error("Failed to fetch client dashboard:", err);
       setErrorMsg(
         err.response?.data?.error ||
-          `Request failed (${err.response?.status || "Network Error"})`
+        `Request failed (${err.response?.status || "Network Error"})`
       );
     } finally {
       setLoading(false);
@@ -95,7 +95,10 @@ export default function ClientDashboard() {
   };
 
   useEffect(() => {
+    // Initial API hydration is required before the dashboard can render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchDashboard();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeId]);
 
   const handleSaveOrderBooked = async () => {
@@ -118,7 +121,6 @@ export default function ClientDashboard() {
     try {
       await salesApi.post(`/clients/${activeId}/ledger/entries`, {
         billOrChequeNo: billOrChequeNo.trim(),
-        date: getLocalDateString(),
         debit: Number(debit) || 0,
         credit: Number(credit) || 0,
         // Keep the category for the existing debit/credit-note accounting logic.
@@ -235,7 +237,7 @@ export default function ClientDashboard() {
       { maxWidth: summaryBoxWidth / 2 - 8 }
     );
 
-    // Ledger contains only the six requested columns. Note category is not printed.
+    // Ledger contains only the five requested columns. Date and note type are not printed.
     const tableHead = [[
       "Sl No",
       "Date",
@@ -247,7 +249,7 @@ export default function ClientDashboard() {
 
     const tableBody = entries.map((row) => [
       row.slNo,
-      formatLedgerDate(row.date),
+      formatIndianDate(row.date),
       row.billOrChequeNo,
       row.debit > 0 ? formatPdfAmount(row.debit) : "—",
       row.credit > 0 ? formatPdfAmount(row.credit) : "—",
@@ -294,12 +296,12 @@ export default function ClientDashboard() {
         fontStyle: "bold",
       },
       columnStyles: {
-        0: { halign: "center", cellWidth: 13 },
-        1: { cellWidth: 23 },
-        2: { cellWidth: 43 },
-        3: { halign: "right", cellWidth: 27 },
-        4: { halign: "right", cellWidth: 27 },
-        5: { halign: "right", cellWidth: 30, fontStyle: "bold" },
+        0: { halign: "center", cellWidth: 12 },
+        1: { halign: "center", cellWidth: 23 },
+        2: { cellWidth: 45 },
+        3: { halign: "right", cellWidth: 30 },
+        4: { halign: "right", cellWidth: 30 },
+        5: { halign: "right", cellWidth: 36, fontStyle: "bold" },
       },
       didDrawPage: (hookData) => {
         const pageCount = doc.internal.getNumberOfPages();
@@ -363,9 +365,8 @@ export default function ClientDashboard() {
                 {client.name}
               </h1>
               <span
-                className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                  TYPE_STYLES[client.type] || "border-zinc-700 bg-zinc-800 text-zinc-300"
-                }`}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold ${TYPE_STYLES[client.type] || "border-zinc-700 bg-zinc-800 text-zinc-300"
+                  }`}
               >
                 {client.type === "MAIN_CONTRACTOR"
                   ? "MAIN CONTRACTOR (SUB-CONTRACT)"
@@ -439,8 +440,8 @@ export default function ClientDashboard() {
             <p className="mt-1 text-xs text-zinc-500">
               {summary.totalCreditNotes > 0 || summary.totalDebitNotes > 0
                 ? `Net of DN (${formatINR(summary.totalDebitNotes)}) / CN (${formatINR(
-                    summary.totalCreditNotes
-                  )})`
+                  summary.totalCreditNotes
+                )})`
                 : "Net Billed Value"}
             </p>
           </div>
@@ -460,9 +461,8 @@ export default function ClientDashboard() {
               Total Payment Due
             </p>
             <p
-              className={`mt-3 text-2xl font-bold ${
-                summary.totalPaymentDue > 0 ? "text-amber-400" : "text-emerald-400"
-              }`}
+              className={`mt-3 text-2xl font-bold ${summary.totalPaymentDue > 0 ? "text-amber-400" : "text-emerald-400"
+                }`}
             >
               {formatINR(summary.totalPaymentDue)}
             </p>
@@ -593,7 +593,7 @@ export default function ClientDashboard() {
             </form>
           )}
 
-          {/* Master Ledger Table: date is visible but not user-editable. */}
+          {/* Master Ledger Table: date is auto-fetched on the server, note type is hidden. */}
           <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-800">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-800 bg-zinc-950 text-xs uppercase text-zinc-400">
@@ -625,8 +625,8 @@ export default function ClientDashboard() {
                       <td className="px-4 py-3 font-mono text-xs text-zinc-400">
                         {row.slNo}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-zinc-300">
-                        {formatLedgerDate(row.date)}
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-zinc-400">
+                        {formatIndianDate(row.date)}
                       </td>
                       <td className="px-4 py-3 font-medium text-white">
                         {row.billOrChequeNo}
