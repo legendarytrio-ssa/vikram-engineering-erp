@@ -9,11 +9,12 @@ import {
 } from "../controllers/clientController.js";
 
 import { upload } from "../../../config/upload.js";
-import { addLedgerEntry, deleteLedgerEntry, getClientDashboard, updateOrderBooked } from "../controllers/masterLedgerController.js";
+import { addLedgerEntry, deleteLedgerEntry, getClientDashboard, getFinancialYearSummary, updateOrderBooked } from "../controllers/masterLedgerController.js";
 
 const router = Router();
 
 router.get("/getAllClients", getAllClients);
+router.get("/financial-summary", getFinancialYearSummary);
 router.post("/createClient", upload.fields([{ name: "clientDocs", maxCount: 5 }]), createClient);
 router.post("/getClientById", getClientById);
 

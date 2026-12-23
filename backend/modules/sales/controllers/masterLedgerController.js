@@ -7,6 +7,59 @@ import Tender from "../models/Tender.js";
 
 const ALLOWED_NOTE_CATEGORIES = ["NONE", "DEBIT_NOTE", "CREDIT_NOTE", "OTHERS"];
 
+export const getFinancialYearSummary = async (req, res) => {
+  try {
+    const requestedYear = Number(req.query.fy);
+    const now = new Date();
+    const currentYear = now.getUTCMonth() >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+    const startYear = Number.isInteger(requestedYear) && requestedYear >= 2000 && requestedYear <= 2100
+      ? requestedYear
+      : currentYear;
+    const start = new Date(Date.UTC(startYear, 3, 1));
+    const end = new Date(Date.UTC(startYear + 1, 3, 1));
+
+    const [summary] = await MasterLedger.aggregate([
+      { $unwind: "$entries" },
+      { $match: { "entries.date": { $lt: end } } },
+      {
+        $group: {
+          _id: null,
+          deliveredAllTime: { $sum: { $ifNull: ["$entries.debit", 0] } },
+          creditNotesAllTime: {
+            $sum: { $cond: [{ $eq: ["$entries.notes.category", "CREDIT_NOTE"] }, { $ifNull: ["$entries.credit", 0] }, 0] },
+          },
+          receivedAllTime: {
+            $sum: { $cond: [{ $ne: ["$entries.notes.category", "CREDIT_NOTE"] }, { $ifNull: ["$entries.credit", 0] }, 0] },
+          },
+          deliveredThisYear: {
+            $sum: { $cond: [{ $gte: ["$entries.date", start] }, { $ifNull: ["$entries.debit", 0] }, 0] },
+          },
+          creditNotesThisYear: {
+            $sum: { $cond: [{ $and: [{ $gte: ["$entries.date", start] }, { $eq: ["$entries.notes.category", "CREDIT_NOTE"] }] }, { $ifNull: ["$entries.credit", 0] }, 0] },
+          },
+          receivedThisYear: {
+            $sum: { $cond: [{ $and: [{ $gte: ["$entries.date", start] }, { $ne: ["$entries.notes.category", "CREDIT_NOTE"] }] }, { $ifNull: ["$entries.credit", 0] }, 0] },
+          },
+        },
+      },
+    ]);
+
+    const delivered = summary?.deliveredAllTime || 0;
+    const creditNotes = summary?.creditNotesAllTime || 0;
+    const received = summary?.receivedAllTime || 0;
+    return res.status(200).json({
+      financialYear: `${startYear}-${String(startYear + 1).slice(-2)}`,
+      delivered: summary?.deliveredThisYear || 0,
+      creditNotes: summary?.creditNotesThisYear || 0,
+      received: summary?.receivedThisYear || 0,
+      outstandingAtYearEnd: delivered - creditNotes - received,
+    });
+  } catch (error) {
+    console.error("Financial year summary error:", error);
+    return res.status(500).json({ error: "Failed to load financial year summary." });
+  }
+};
+
 // GET /api/sales/clients/:clientId/dashboard
 export const getClientDashboard = async (req, res) => {
   try {
