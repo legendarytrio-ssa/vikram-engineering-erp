@@ -31,10 +31,24 @@ const SpecificationSchema = new Schema(
 
 const LineItemSchema = new Schema(
   {
+    itemCode: {
+      type: String,
+      required: true,
+      unique: true,
+      trim: true,
+    },
+
     name: {
       type: String,
       required: true,
       trim: true,
+    },
+
+    quantity: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
     },
 
     price: {
