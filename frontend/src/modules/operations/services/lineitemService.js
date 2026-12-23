@@ -17,15 +17,46 @@ export const fetchAllLineItems = async () => {
   return response.data.data || [];
 };
 
+// ==================================================
+// FETCH LINE ITEM DETAILS
+// ==================================================
+
 export const fetchLineItemDetails = async (lineItemId) => {
-  const response = await operationsApi.get(`/line-items/${lineItemId}`);
+  const response = await operationsApi.get(
+    `/line-items/${lineItemId}`
+  );
 
   if (!response.data.success) {
-    throw new Error(response.data.message || "Unable to fetch line item details.");
+    throw new Error(
+      response.data.message || "Unable to fetch line item details."
+    );
   }
 
   return response.data.data;
 };
+
+// ==================================================
+// CREATE LINE ITEM
+// ==================================================
+
+export const createLineItem = async (lineItemData) => {
+  const response = await operationsApi.post(
+    "/line-items",
+    lineItemData
+  );
+
+  if (!response.data.success) {
+    throw new Error(
+      response.data.message || "Unable to create line item."
+    );
+  }
+
+  return response.data.data;
+};
+
+// ==================================================
+// UPDATE LINE ITEM
+// ==================================================
 
 export const updateLineItem = async (lineItemId, updatedData) => {
   const response = await operationsApi.put(
@@ -34,7 +65,9 @@ export const updateLineItem = async (lineItemId, updatedData) => {
   );
 
   if (!response.data.success) {
-    throw new Error(response.data.message || "Unable to update line item.");
+    throw new Error(
+      response.data.message || "Unable to update line item."
+    );
   }
 
   return response.data.data;

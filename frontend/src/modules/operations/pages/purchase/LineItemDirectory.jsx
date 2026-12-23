@@ -10,9 +10,17 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
+  Plus,
+  X,
+  Trash2,
+  Save,
 } from "lucide-react";
 
-import { fetchAllLineItems } from "../../services/lineitemService.js";
+import {
+  fetchAllLineItems,
+  createLineItem,
+} from "../../services/lineitemService.js";
+
 import LineItemDetailsModal from "../../components/LineItemDetailsModal.jsx";
 
 // ==================================================
@@ -24,7 +32,7 @@ const getErrorMessage = (error) => {
     error.response?.data?.message ||
     error.response?.data?.error ||
     error.message ||
-    "Unable to fetch line items."
+    "Something went wrong."
   );
 };
 
@@ -36,21 +44,408 @@ const formatCurrency = (amount = 0) => {
   }).format(Number(amount) || 0);
 };
 
+const initialFormData = {
+  itemCode: "",
+  name: "",
+  quantity: "0",
+  price: "",
+  specifications: [],
+};
+
+// ==================================================
+// CREATE LINE ITEM MODAL
+// ==================================================
+
+function CreateLineItemModal({ onClose, onCreated }) {
+  const [formData, setFormData] = useState(initialFormData);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  // ADD SPECIFICATION
+  const handleAddSpecification = () => {
+    setFormData((prev) => ({
+      ...prev,
+      specifications: [
+        ...prev.specifications,
+        { key: "", value: "" },
+      ],
+    }));
+  };
+
+  // UPDATE SPECIFICATION
+  const handleSpecificationChange = (index, field, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      specifications: prev.specifications.map((spec, i) =>
+        i === index
+          ? { ...spec, [field]: value }
+          : spec
+      ),
+    }));
+  };
+
+  // REMOVE SPECIFICATION
+  const handleRemoveSpecification = (index) => {
+    setFormData((prev) => ({
+      ...prev,
+      specifications: prev.specifications.filter(
+        (_, i) => i !== index
+      ),
+    }));
+  };
+
+  // CREATE LINE ITEM
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setError("");
+
+    const itemCode = formData.itemCode.trim();
+    const name = formData.name.trim();
+    const quantity = Number(formData.quantity);
+    const price = Number(formData.price);
+
+    if (!itemCode || !name) {
+      setError("Item code and item name are required.");
+      return;
+    }
+
+    if (
+      formData.quantity === "" ||
+      !Number.isFinite(quantity) ||
+      quantity < 0
+    ) {
+      setError("Please enter a valid quantity.");
+      return;
+    }
+
+    if (
+      formData.price === "" ||
+      !Number.isFinite(price) ||
+      price < 0
+    ) {
+      setError("Please enter a valid price.");
+      return;
+    }
+
+    const hasIncompleteSpecification =
+      formData.specifications.some(
+        (spec) =>
+          !spec.key.trim() || !spec.value.trim()
+      );
+
+    if (hasIncompleteSpecification) {
+      setError(
+        "Please complete or remove all empty specification fields."
+      );
+      return;
+    }
+
+    const specifications = formData.specifications.map(
+      (spec) => ({
+        key: spec.key.trim(),
+        value: spec.value.trim(),
+      })
+    );
+
+    try {
+      setSaving(true);
+
+      await createLineItem({
+        itemCode,
+        name,
+        quantity,
+        price,
+        specifications,
+      });
+
+      await onCreated();
+      onClose();
+    } catch (error) {
+      console.error("Failed to create line item:", error);
+      setError(getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const inputClass =
+    "w-full rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-500/50";
+
+  const labelClass =
+    "mb-2 block text-sm font-medium text-zinc-300";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) {
+          onClose();
+        }
+      }}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+
+        {/* MODAL HEADER */}
+        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-5">
+          <div>
+            <h2 className="text-lg font-semibold text-white">
+              Add New Line Item
+            </h2>
+
+            <p className="mt-1 text-sm text-zinc-500">
+              Enter the item details and specifications.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={saving}
+            className="rounded-lg border border-zinc-800 p-2 text-zinc-400 transition hover:bg-zinc-800 hover:text-white disabled:opacity-50"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* MODAL BODY */}
+        <form
+          onSubmit={handleSubmit}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <div className="overflow-y-auto px-6 py-6">
+
+            {/* BASIC INFORMATION */}
+            <div>
+              <h3 className="mb-4 text-sm font-semibold text-emerald-400">
+                Basic Information
+              </h3>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+
+                <div>
+                  <label className={labelClass}>
+                    Item Code <span className="text-red-400">*</span>
+                  </label>
+
+                  <input
+                    type="text"
+                    name="itemCode"
+                    value={formData.itemCode}
+                    onChange={handleChange}
+                    placeholder="e.g. LI00016"
+                    required
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Item Name <span className="text-red-400">*</span>
+                  </label>
+
+                  <input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    placeholder="Enter item name"
+                    required
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Quantity <span className="text-red-400">*</span>
+                  </label>
+
+                  <input
+                    type="number"
+                    name="quantity"
+                    value={formData.quantity}
+                    onChange={handleChange}
+                    min="0"
+                    step="any"
+                    required
+                    className={inputClass}
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>
+                    Price (₹) <span className="text-red-400">*</span>
+                  </label>
+
+                  <input
+                    type="number"
+                    name="price"
+                    value={formData.price}
+                    onChange={handleChange}
+                    placeholder="Enter price"
+                    min="0"
+                    step="any"
+                    required
+                    className={inputClass}
+                  />
+                </div>
+
+              </div>
+            </div>
+
+            {/* SPECIFICATIONS */}
+            <div className="mt-8">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-emerald-400">
+                    Specifications
+                  </h3>
+
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Add optional properties for this line item.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddSpecification}
+                  className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/10"
+                >
+                  <Plus size={15} />
+                  Add Specification
+                </button>
+              </div>
+
+              {formData.specifications.length === 0 ? (
+                <div className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/50 px-4 py-8 text-center">
+                  <p className="text-sm text-zinc-500">
+                    No specifications added yet.
+                  </p>
+
+                  <p className="mt-1 text-xs text-zinc-600">
+                    Use the button above to add specifications.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {formData.specifications.map((spec, index) => (
+                    <div
+                      key={index}
+                      className="grid grid-cols-[1fr_1fr_auto] items-center gap-3 rounded-xl border border-zinc-800 bg-zinc-950/60 p-3"
+                    >
+                      <input
+                        type="text"
+                        value={spec.key}
+                        onChange={(event) =>
+                          handleSpecificationChange(
+                            index,
+                            "key",
+                            event.target.value
+                          )
+                        }
+                        placeholder="Property"
+                        className={inputClass}
+                      />
+
+                      <input
+                        type="text"
+                        value={spec.value}
+                        onChange={(event) =>
+                          handleSpecificationChange(
+                            index,
+                            "value",
+                            event.target.value
+                          )
+                        }
+                        placeholder="Value"
+                        className={inputClass}
+                      />
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleRemoveSpecification(index)
+                        }
+                        title="Remove specification"
+                        className="rounded-lg border border-zinc-800 p-3 text-zinc-500 transition hover:border-red-500/30 hover:bg-red-500/5 hover:text-red-400"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* ERROR */}
+            {error && (
+              <div className="mt-6 flex items-start gap-3 rounded-lg border border-red-500/20 bg-red-500/5 p-3">
+                <AlertCircle
+                  size={18}
+                  className="mt-0.5 shrink-0 text-red-400"
+                />
+
+                <p className="text-sm text-red-400">
+                  {error}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* MODAL FOOTER */}
+          <div className="flex flex-wrap justify-end gap-3 border-t border-zinc-800 bg-zinc-900 px-6 py-4">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              className="rounded-lg border border-zinc-700 px-5 py-2.5 text-sm text-zinc-300 transition hover:bg-zinc-800 disabled:opacity-50"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={16} className="animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  <Save size={16} />
+                  Create Line Item
+                </>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 // ==================================================
 // LINE ITEM TABLE
 // ==================================================
 
-function LineItemTable({ items, startIndex, onViewDetails }) {
+function LineItemTable({ items, onViewDetails }) {
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[420px] text-left">
+        <table className="w-full min-w-[380px] text-left">
           <thead>
             <tr className="border-b border-zinc-800 bg-zinc-900/80">
-              <th className="w-16 px-4 py-4 text-xs font-semibold tracking-wider text-zinc-400">
-                S.No.
-              </th>
-
               <th className="px-4 py-4 text-xs font-semibold tracking-wider text-zinc-400">
                 Item Name
               </th>
@@ -67,18 +462,18 @@ function LineItemTable({ items, startIndex, onViewDetails }) {
 
           <tbody>
             {items.length > 0 ? (
-              items.map((item, index) => (
+              items.map((item) => (
                 <tr
                   key={item._id}
                   className="border-b border-zinc-800/80 last:border-b-0 transition hover:bg-zinc-800/40"
                 >
-                  <td className="px-4 py-4 text-sm text-zinc-500">
-                    {startIndex + index + 1}
-                  </td>
-
                   <td className="px-4 py-4">
                     <p className="text-sm font-medium text-zinc-200">
                       {item.name}
+                    </p>
+
+                    <p className="mt-1 text-xs text-zinc-500">
+                      {item.itemCode}
                     </p>
                   </td>
 
@@ -101,7 +496,7 @@ function LineItemTable({ items, startIndex, onViewDetails }) {
             ) : (
               <tr>
                 <td
-                  colSpan={4}
+                  colSpan={3}
                   className="px-4 py-12 text-center text-sm text-zinc-500"
                 >
                   No line items in this column.
@@ -127,8 +522,8 @@ export default function LineItemDirectory() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
 
-  // Selected item for the details modal
   const [selectedLineItemId, setSelectedLineItemId] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   // ==================================================
   // FETCH LINE ITEMS
@@ -162,8 +557,10 @@ export default function LineItemDirectory() {
 
     if (!query) return lineItems;
 
-    return lineItems.filter((item) =>
-      item.name?.toLowerCase().includes(query)
+    return lineItems.filter(
+      (item) =>
+        item.name?.toLowerCase().includes(query) ||
+        item.itemCode?.toLowerCase().includes(query)
     );
   }, [lineItems, search]);
 
@@ -184,7 +581,7 @@ export default function LineItemDirectory() {
     setSelectedLineItemId(item._id);
   };
 
-  const handleCloseModal = () => {
+  const handleCloseDetailsModal = () => {
     setSelectedLineItemId(null);
   };
 
@@ -270,11 +667,22 @@ export default function LineItemDirectory() {
               </p>
             </div>
 
-            <span className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-400">
-              {loading
-                ? "Loading..."
-                : `${filteredLineItems.length} Items`}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-400">
+                {loading
+                  ? "Loading..."
+                  : `${filteredLineItems.length} Items`}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(true)}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-500"
+              >
+                <Plus size={17} />
+                Add New Line Item
+              </button>
+            </div>
           </div>
 
           {/* SEARCH */}
@@ -288,7 +696,7 @@ export default function LineItemDirectory() {
               type="text"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by line item name..."
+              placeholder="Search by item name or item code..."
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 py-3 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500/50"
             />
           </div>
@@ -340,20 +748,18 @@ export default function LineItemDirectory() {
               <p className="mt-2 text-sm text-zinc-500">
                 {search
                   ? "Try changing your search keywords."
-                  : "Line items will appear here when they are created."}
+                  : "Create your first line item using the button above."}
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
               <LineItemTable
                 items={leftColumn}
-                startIndex={0}
                 onViewDetails={handleViewDetails}
               />
 
               <LineItemTable
                 items={rightColumn}
-                startIndex={midpoint}
                 onViewDetails={handleViewDetails}
               />
             </div>
@@ -366,11 +772,19 @@ export default function LineItemDirectory() {
         </footer>
       </div>
 
+      {/* CREATE LINE ITEM MODAL */}
+      {showCreateModal && (
+        <CreateLineItemModal
+          onClose={() => setShowCreateModal(false)}
+          onCreated={fetchLineItems}
+        />
+      )}
+
       {/* LINE ITEM DETAILS MODAL */}
       {selectedLineItemId && (
         <LineItemDetailsModal
           lineItemId={selectedLineItemId}
-          onClose={handleCloseModal}
+          onClose={handleCloseDetailsModal}
           onSaved={fetchLineItems}
         />
       )}
