@@ -36,6 +36,16 @@ const TYPE_LABELS = {
   MAIN_CONTRACTOR: "MAIN CONTRACTOR",
 };
 
+const currentFinancialYearStart = () => {
+  const today = new Date();
+  return today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
+};
+const formatCurrency = (amount) => new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+}).format(amount || 0);
+
 const fileTone = (name = "") => {
   const ext = name.split(".").pop()?.toLowerCase();
   if (ext === "pdf") return "bg-rose-500/10 text-rose-400";
@@ -52,6 +62,9 @@ export default function ClientDirectory() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [financialYear, setFinancialYear] = useState(currentFinancialYearStart);
+  const [financialSummary, setFinancialSummary] = useState(null);
+  const [financialLoading, setFinancialLoading] = useState(true);
 
   // Optional slide-over drawer for quick document management
   const [docClientId, setDocClientId] = useState(null);
@@ -72,6 +85,19 @@ export default function ClientDirectory() {
   useEffect(() => {
     fetchClients();
   }, [fetchClients]);
+
+  useEffect(() => {
+    let active = true;
+    setFinancialLoading(true);
+    salesApi.get("/clients/financial-summary", { params: { fy: financialYear } })
+      .then((res) => { if (active) setFinancialSummary(res.data); })
+      .catch((err) => {
+        console.error("Failed to fetch financial year summary:", err);
+        if (active) setFinancialSummary(null);
+      })
+      .finally(() => { if (active) setFinancialLoading(false); });
+    return () => { active = false; };
+  }, [financialYear]);
 
   const counts = useMemo(() => {
     return clients.reduce(
@@ -153,6 +179,18 @@ export default function ClientDirectory() {
     { key: "MAIN_CONTRACTOR", label: "Main Contractors", count: counts.MAIN_CONTRACTOR },
   ];
 
+  const clientTypeStats = [
+    { key: "GOVT", label: "Government", count: counts.GOVT, color: "#38bdf8" },
+    { key: "PVT", label: "Private", count: counts.PVT, color: "#34d399" },
+    { key: "MAIN_CONTRACTOR", label: "Main contractors", count: counts.MAIN_CONTRACTOR, color: "#fbbf24" },
+  ];
+  let chartPosition = 0;
+  const chartStops = clientTypeStats.map((item) => {
+    const start = chartPosition;
+    chartPosition += counts.ALL ? (item.count / counts.ALL) * 100 : 0;
+    return `${item.color} ${start}% ${chartPosition}%`;
+  });
+
   return (
     <main className="relative min-h-screen overflow-hidden bg-zinc-950 text-zinc-100">
       {/* Ambient backdrop */}
@@ -206,6 +244,125 @@ export default function ClientDirectory() {
           </p>
         </section>
 
+        {!loading && counts.ALL > 0 && (
+          <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 shadow-lg shadow-black/10 sm:p-6">
+            <div className="mb-5">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-sky-400">Client overview</p>
+              <h2 className="mt-1 text-base font-semibold text-zinc-100">Clients by type</h2>
+              <p className="mt-1 text-xs text-zinc-500">Distribution of the {counts.ALL} registered clients.</p>
+            </div>
+            <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+              <div
+                role="img"
+                aria-label={`Client type distribution: ${clientTypeStats.map((item) => `${item.label} ${item.count}`).join(", ")}`}
+                className="relative h-36 w-36 shrink-0 rounded-full"
+                style={{ background: `conic-gradient(${chartStops.join(", ")})` }}
+              >
+                <div className="absolute inset-[15px] flex flex-col items-center justify-center rounded-full border border-zinc-800 bg-zinc-950">
+                  <span className="text-3xl font-semibold tabular-nums text-white">{counts.ALL}</span>
+                  <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">Clients</span>
+                </div>
+              </div>
+              <div className="grid w-full gap-3 sm:grid-cols-3">
+                {clientTypeStats.map((item) => (
+                  <div key={item.key} className="rounded-xl border border-zinc-800 bg-zinc-950/70 px-3.5 py-3">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span className="text-xs font-medium text-zinc-400">{item.label}</span>
+                    </div>
+                    <div className="mt-2 flex items-baseline gap-2">
+                      <span className="text-xl font-semibold tabular-nums text-zinc-100">{item.count}</span>
+                      <span className="text-[11px] tabular-nums text-zinc-500">{Math.round((item.count / counts.ALL) * 100)}%</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        <section className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 shadow-lg shadow-black/10 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-400">Financial overview</p>
+              <h2 className="mt-1 text-base font-semibold text-zinc-100">Client ledger activity</h2>
+              <p className="mt-1 text-xs text-zinc-500">Recorded client billings and receipts. This is not a profit calculation.</p>
+            </div>
+            <label className="flex items-center gap-2 text-xs text-zinc-500">
+              Financial year
+              <select
+                value={financialYear}
+                onChange={(event) => setFinancialYear(Number(event.target.value))}
+                className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-xs font-medium text-zinc-200 outline-none focus:border-emerald-500/50"
+              >
+                {Array.from({ length: 5 }, (_, offset) => currentFinancialYearStart() - offset).map((year) => (
+                  <option key={year} value={year}>FY {year}-{String(year + 1).slice(-2)}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {financialLoading ? (
+            <p className="mt-5 text-sm text-zinc-500">Loading ledger summary…</p>
+          ) : financialSummary ? (
+            <>
+              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                {[
+                  { label: "Value delivered this FY", value: financialSummary.delivered, tone: "text-sky-300" },
+                  { label: "Payments received this FY", value: financialSummary.received, tone: "text-emerald-300" },
+                  { label: "Outstanding at FY end", value: financialSummary.outstandingAtYearEnd, tone: "text-amber-300" },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-xl border border-zinc-800 bg-zinc-950/70 px-4 py-3.5">
+                    <p className="text-[11px] font-medium text-zinc-500">{item.label}</p>
+                    <p className={`mt-2 text-xl font-semibold tabular-nums ${item.tone}`}>{formatCurrency(item.value)}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="mt-5 rounded-xl border border-zinc-800 bg-zinc-950/60 p-4 sm:p-5">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-xs font-semibold text-zinc-200">Financial year comparison</h3>
+                    <p className="mt-1 text-[10px] text-zinc-500">Relative amounts across the selected reporting period</p>
+                  </div>
+                  <span className="rounded-full border border-zinc-800 px-2.5 py-1 text-[10px] font-semibold text-zinc-500">
+                    INR
+                  </span>
+                </div>
+                {(() => {
+                  const metrics = [
+                    { label: "Value delivered", value: Number(financialSummary.delivered) || 0, color: "from-sky-500 to-cyan-300", text: "text-sky-300" },
+                    { label: "Payments received", value: Number(financialSummary.received) || 0, color: "from-emerald-500 to-teal-300", text: "text-emerald-300" },
+                    { label: "Outstanding at year end", value: Number(financialSummary.outstandingAtYearEnd) || 0, color: "from-amber-500 to-yellow-300", text: "text-amber-300" },
+                  ];
+                  const maximum = Math.max(...metrics.map((metric) => Math.abs(metric.value)), 1);
+                  return (
+                    <div className="space-y-4" role="img" aria-label={`Bar chart comparing financial year amounts: ${metrics.map((metric) => `${metric.label} ${formatCurrency(metric.value)}`).join(", ")}`}>
+                      {metrics.map((metric) => {
+                        const width = metric.value === 0 ? 0 : Math.max((Math.abs(metric.value) / maximum) * 100, 1.5);
+                        return (
+                          <div key={metric.label} className="grid grid-cols-[130px_minmax(0,1fr)_110px] items-center gap-3 sm:grid-cols-[170px_minmax(0,1fr)_140px]">
+                            <span className="truncate text-[11px] font-medium text-zinc-400">{metric.label}</span>
+                            <div className="h-3 overflow-hidden rounded-full bg-zinc-800/80">
+                              <div
+                                className={`h-full rounded-full bg-gradient-to-r ${metric.color} transition-[width] duration-500`}
+                                style={{ width: `${width}%` }}
+                              />
+                            </div>
+                            <span className={`text-right text-xs font-semibold tabular-nums ${metric.text}`}>{formatCurrency(metric.value)}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+            </>
+
+          ) : (
+            <p className="mt-5 text-sm text-zinc-500">Ledger summary is unavailable right now.</p>
+          )}
+        </section>
+
         {/* Search & Filter Bar */}
         <section className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative w-full sm:max-w-xs">
@@ -239,11 +396,10 @@ export default function ClientDirectory() {
                   key={chip.key}
                   type="button"
                   onClick={() => setTypeFilter(chip.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
-                    isActive
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${isActive
                       ? "border-sky-500/40 bg-sky-500/10 text-sky-300"
                       : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-                  }`}
+                    }`}
                 >
                   {chip.label}
                   <span className={isActive ? "text-sky-400/80" : "text-zinc-600"}>
@@ -322,10 +478,9 @@ export default function ClientDirectory() {
                   label: "Type",
                   render: (client) => (
                     <span
-                      className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] ${
-                        TYPE_STYLES[client.type] ||
+                      className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] ${TYPE_STYLES[client.type] ||
                         "border-zinc-700 bg-zinc-800 text-zinc-300"
-                      }`}
+                        }`}
                     >
                       {TYPE_LABELS[client.type] || client.type || "Client"}
                     </span>
