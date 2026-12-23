@@ -387,6 +387,7 @@ export default function useSalesWorkspace() {
     setTenders,
     clients,
     projects,
+    setProjects,
     tendersLoading,
     clientsLoading,
     projectsLoading,

@@ -12,6 +12,7 @@ const ProjectSchema = new Schema(
     // ---------------------------------------------------
     projectCode: { type: String, required: true, unique: true, uppercase: true, trim: true },
     projectName: { type: String, required: true, trim: true },
+    shortDescription: { type: String, trim: true, default: "" },
     tender: { type: oid, ref: "Tender", required: true, unique: true }, // one tender -> one project
     client: { type: oid, ref: "Client", required: true, index: true },
     status: {
@@ -46,7 +47,14 @@ const ProjectSchema = new Schema(
     // ---------------------------------------------------
     financeData: {
       // Finance Document Vault (Final Invoices, Tax receipts)
-      documents: [AttachmentSchema], 
+      documents: [AttachmentSchema],
+      // Payment detail proofs (uploads/downloads from Sales delivered view)
+      paymentDetails: [AttachmentSchema],
+      paymentStatus: {
+        type: String,
+        enum: ["PENDING", "RECEIVED", "PARTIAL"],
+        default: "PENDING",
+      },
     },
 
     // ---------------------------------------------------

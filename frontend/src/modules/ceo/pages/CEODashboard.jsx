@@ -30,6 +30,7 @@ export default function CEODashboard() {
   const [loading, setLoading] = useState(true);
 
   const [isUploading, setIsUploading] = useState(false);
+  const [cancellingProjectId, setCancellingProjectId] = useState(null);
   const [telemetryProject, setTelemetryProject] = useState(null);
 
   const fetchDashboardData = async () => {
@@ -107,6 +108,23 @@ export default function CEODashboard() {
     } finally {
       setIsUploading(false);
       e.target.value = null;
+    }
+  };
+
+  const handleCancelProject = async (project) => {
+    const confirmed = window.confirm(`Cancel project ${project.projectCode}?`);
+    if (!confirmed) return;
+
+    setCancellingProjectId(project._id);
+    try {
+      await salesApi.patch(`/projects/${project._id}/cancel`);
+      setProjects((previous) => previous.filter((item) => item._id !== project._id));
+      if (telemetryProject?._id === project._id) setTelemetryProject(null);
+    } catch (error) {
+      console.error("Failed to cancel project", error);
+      window.alert(error.response?.data?.error || "Could not cancel the project. Please try again.");
+    } finally {
+      setCancellingProjectId(null);
     }
   };
 
@@ -330,12 +348,23 @@ export default function CEODashboard() {
                             <Chip label={proj.status || "ACTIVE"} size="small" className="!bg-emerald-500/20 !text-emerald-400 !border !border-emerald-500/30" />
                           </div>
 
-                          <Button
-                            onClick={() => setTelemetryProject(proj)}
-                            className="w-full !mt-6 !border !border-slate-700 !bg-slate-800 hover:!bg-slate-700 !text-slate-200"
-                          >
-                            View Full Telemetry <ArrowRightCircle className="w-4 h-4 ml-2" />
-                          </Button>
+                          <div className="mt-6 flex flex-col gap-2 sm:flex-row">
+                            <Button
+                              onClick={() => setTelemetryProject(proj)}
+                              className="flex-1 !border !border-slate-700 !bg-slate-800 hover:!bg-slate-700 !text-slate-200"
+                            >
+                              View Full Telemetry <ArrowRightCircle className="w-4 h-4 ml-2" />
+                            </Button>
+                            <Button
+                              onClick={() => handleCancelProject(proj)}
+                              disabled={Boolean(cancellingProjectId)}
+                              variant="outlined"
+                              className="!border-rose-500/50 !text-rose-300 hover:!bg-rose-500/10"
+                            >
+                              {cancellingProjectId === proj._id ? <CircularProgress size={16} /> : <XCircle className="mr-2 h-4 w-4" />}
+                              Cancel Project
+                            </Button>
+                          </div>
                         </div>
                       ))}
                       {projects.length === 0 && <div className="col-span-1 md:col-span-2 text-center py-12 text-zinc-500">No active projects found.</div>}

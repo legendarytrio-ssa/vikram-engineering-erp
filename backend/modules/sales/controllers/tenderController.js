@@ -20,6 +20,70 @@ export const getTenders = async (req, res) => {
   }
 };
 
+export const updateTenderDetails = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const updates = {};
+
+    if (Object.hasOwn(req.body, "title")) {
+      if (typeof req.body.title !== "string" || !req.body.title.trim()) {
+        return res.status(400).json({ error: "Title is required." });
+      }
+      updates.title = req.body.title.trim();
+    }
+    if (Object.hasOwn(req.body, "description")) {
+      if (typeof req.body.description !== "string") {
+        return res.status(400).json({ error: "Description must be a string." });
+      }
+      updates.description = req.body.description.trim();
+    }
+    if (Object.hasOwn(req.body, "others")) {
+      if (!req.body.others || typeof req.body.others !== "object" || Array.isArray(req.body.others)) {
+        return res.status(400).json({ error: "Other tender details must be an object." });
+      }
+      updates.others = req.body.others;
+    }
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({ error: "Provide a title or description to update." });
+    }
+
+    const tender = await Tender.findByIdAndUpdate(id, { $set: updates }, {
+      new: true,
+      runValidators: true,
+    }).populate("client");
+    if (!tender) return res.status(404).json({ error: "Tender not found." });
+
+    if (tender.status === "LIVE") {
+      const projectUpdates = {};
+      if (Object.hasOwn(updates, "title")) projectUpdates.projectName = updates.title;
+      if (Object.hasOwn(updates, "description")) projectUpdates.shortDescription = updates.description;
+      if (updates.others) {
+        for (const [key, value] of Object.entries(updates.others)) {
+          projectUpdates[`others.${key}`] = value;
+        }
+      }
+      if (Object.keys(projectUpdates).length) {
+        const project = await Project.findOneAndUpdate(
+          { tender: tender._id },
+          { $set: projectUpdates },
+          { new: true, runValidators: true },
+        );
+        if (!project) {
+          console.error(`Live tender ${tender._id} has no linked project to synchronize.`);
+          return res.status(409).json({ error: "Tender was updated, but its linked project could not be found." });
+        }
+      }
+    }
+    return res.status(200).json({ message: "Tender details updated.", tender });
+  } catch (error) {
+    if (error.name === "CastError") {
+      return res.status(400).json({ error: "Invalid tender ID." });
+    }
+    console.error("Update tender details error:", error);
+    return res.status(500).json({ error: "Server error while updating tender details." });
+  }
+};
+
 // Tender codes are generated server-side so two tenders can never share one.
 const nextTenderCode = async () => {
   const prefix = `TND-${new Date().getFullYear()}-`;

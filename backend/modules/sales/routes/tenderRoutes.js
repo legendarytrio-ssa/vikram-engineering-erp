@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getTenders,
+  updateTenderDetails,
   createTenders,
   addTenderFiles,
   deleteTenderFile,
@@ -17,6 +18,7 @@ import { upload } from "../../../config/upload.js";
 const router = Router();
 
 router.get("/getTenders", getTenders);
+router.patch("/:id", updateTenderDetails);
 router.post("/createTenders", 
     upload.fields([
     { name: "tenderDocs", maxCount: 10 },
