@@ -32,6 +32,7 @@ import {
   createVendor,
   getAllVendors,
   getVendorDetails,
+  updateVendorTotalOrderBooked
 } from "../controllers/vendorController.js";
 
 import {
@@ -174,6 +175,11 @@ router.post("/vendors", createVendor);
 router.get("/vendors", getAllVendors);
 
 router.get("/vendors/:vendorId", getVendorDetails);
+
+router.patch(
+  "/vendors/:vendorId/total-order-booked",
+  updateVendorTotalOrderBooked
+);
 
 // ==================================================
 // VENDOR MASTER LEDGER ROUTES

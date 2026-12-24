@@ -110,3 +110,25 @@ export const fetchVendorDetails = async (vendorId) => {
 
   return response.data.data;
 };
+
+// ==================================================
+// UPDATE TOTAL ORDER BOOKED
+// ==================================================
+
+export const updateVendorTotalOrderBooked = async (
+  vendorId,
+  totalOrderBooked
+) => {
+  const response = await operationsApi.patch(
+    `/vendors/${vendorId}/total-order-booked`,
+    { totalOrderBooked }
+  );
+
+  if (!response.data.success) {
+    throw new Error(
+      response.data.message || "Unable to update total order booked."
+    );
+  }
+
+  return response.data.data;
+};

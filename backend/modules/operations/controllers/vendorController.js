@@ -127,3 +127,64 @@ export const getVendorDetails = async (req, res) => {
     });
   }
 };
+
+// ==================================================
+// UPDATE TOTAL ORDER BOOKED
+// ==================================================
+
+export const updateVendorTotalOrderBooked = async (req, res) => {
+  try {
+    const { vendorId } = req.params;
+    const { totalOrderBooked } = req.body;
+
+    const amount = Number(totalOrderBooked);
+
+    if (
+      totalOrderBooked === undefined ||
+      totalOrderBooked === null ||
+      totalOrderBooked === "" ||
+      !Number.isFinite(amount) ||
+      amount < 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Total order booked must be a valid non-negative number.",
+      });
+    }
+
+    const vendor = await Vendor.findById(vendorId);
+
+    if (!vendor) {
+      return res.status(404).json({
+        success: false,
+        message: "Vendor not found.",
+      });
+    }
+
+    vendor.totalOrderBooked = amount;
+    await vendor.save();
+
+    // Keep the corresponding Master Ledger value synchronized.
+    await MasterLedger.findOneAndUpdate(
+      { vendor: vendorId },
+      { $set: { totalOrderBooked: amount } },
+      { new: true }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Total order booked updated successfully.",
+      data: {
+        totalOrderBooked: vendor.totalOrderBooked,
+      },
+    });
+  } catch (error) {
+    console.error("Update Vendor Total Order Booked Error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update total order booked.",
+      error: error.message,
+    });
+  }
+};
