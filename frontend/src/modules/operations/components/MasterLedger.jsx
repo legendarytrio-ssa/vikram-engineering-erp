@@ -63,7 +63,10 @@ const getInitialForm = () => ({
 // MASTER LEDGER COMPONENT
 // ==================================================
 
-export default function MasterLedger({ vendorId }) {
+export default function MasterLedger({
+  vendorId,
+  onLedgerDataChange,
+}) {
   const [ledger, setLedger] = useState(null);
 
   const [loading, setLoading] = useState(true);
@@ -82,34 +85,40 @@ export default function MasterLedger({ vendorId }) {
   // FETCH MASTER LEDGER
   // ==================================================
 
-  const loadLedger = useCallback(async (isRefresh = false) => {
-    if (!vendorId) {
-      setError("Vendor ID is missing.");
-      setLoading(false);
-      return;
-    }
-
-    try {
-      if (isRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
+  const loadLedger = useCallback(
+    async (isRefresh = false) => {
+      if (!vendorId) {
+        setError("Vendor ID is missing.");
+        setLoading(false);
+        return;
       }
 
-      setError("");
+      try {
+        if (isRefresh) {
+          setRefreshing(true);
+        } else {
+          setLoading(true);
+        }
 
-      const data = await fetchVendorMasterLedger(vendorId);
+        setError("");
 
-      setLedger(data);
-    } catch (err) {
-      setError(
-        err.message || "Unable to fetch Master Ledger."
-      );
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, [vendorId]);
+        const data = await fetchVendorMasterLedger(vendorId);
+
+        setLedger(data);
+
+        // Send latest ledger data to VendorDetails
+        onLedgerDataChange?.(data);
+      } catch (err) {
+        setError(
+          err.message || "Unable to fetch Master Ledger."
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [vendorId, onLedgerDataChange]
+  );
 
   useEffect(() => {
     loadLedger();
@@ -226,6 +235,7 @@ export default function MasterLedger({ vendorId }) {
       setEditingEntry(null);
       setFormData(getInitialForm());
 
+      // Reload and synchronize updated ledger with parent
       await loadLedger(true);
     } catch (err) {
       setError(
@@ -258,6 +268,7 @@ export default function MasterLedger({ vendorId }) {
 
       setSuccess("Ledger entry deleted successfully.");
 
+      // Reload and synchronize updated ledger with parent
       await loadLedger(true);
     } catch (err) {
       setError(
