@@ -7,6 +7,7 @@ const oid = Schema.Types.ObjectId;
 
 const VendorSchema = new Schema(
   {
+    // BASIC DETAILS
     name: {
       type: String,
       required: true,
@@ -19,6 +20,48 @@ const VendorSchema = new Schema(
       default: "",
     },
 
+    // CONTACT DETAILS
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      default: "",
+    },
+
+    phoneNumber: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    // LOCATION DETAILS
+    state: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    stateCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    address: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    // TAX DETAILS
+    gstin: {
+      type: String,
+      trim: true,
+      uppercase: true,
+      default: "",
+    },
+
+    // ORDER DETAILS
     totalOrderBooked: {
       type: Number,
       default: 0,
@@ -32,6 +75,7 @@ const VendorSchema = new Schema(
       },
     ],
 
+    // PAYMENT DETAILS
     totalPaymentDue: {
       type: Number,
       default: 0,

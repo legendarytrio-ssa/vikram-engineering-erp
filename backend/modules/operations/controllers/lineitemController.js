@@ -10,6 +10,9 @@ export const createLineItem = async (req, res) => {
     const {
       itemCode,
       name,
+      description = "",
+      hsnCode = "",
+      uom = "",
       quantity = 0,
       price,
       specifications = [],
@@ -32,6 +35,22 @@ export const createLineItem = async (req, res) => {
         success: false,
         message: "Line item name is required.",
       });
+    }
+
+    // Validate optional string fields
+    const optionalStringFields = {
+      description,
+      hsnCode,
+      uom,
+    };
+
+    for (const [field, value] of Object.entries(optionalStringFields)) {
+      if (typeof value !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: `${field} must be a string.`,
+        });
+      }
     }
 
     // Validate quantity
@@ -72,6 +91,7 @@ export const createLineItem = async (req, res) => {
     for (const specification of specifications) {
       if (
         !specification.key ||
+        typeof specification.key !== "string" ||
         !specification.key.trim() ||
         specification.value === undefined ||
         specification.value === null ||
@@ -88,8 +108,14 @@ export const createLineItem = async (req, res) => {
     const lineItem = await LineItem.create({
       itemCode: itemCode.trim(),
       name: name.trim(),
+
+      description: description.trim(),
+      hsnCode: hsnCode.trim(),
+      uom: uom.trim(),
+
       quantity: Number(quantity),
       price: Number(price),
+
       specifications: specifications.map((specification) => ({
         key: specification.key.trim(),
         value: String(specification.value).trim(),
@@ -126,7 +152,9 @@ export const createLineItem = async (req, res) => {
 export const getAllLineItems = async (req, res) => {
   try {
     const lineItems = await LineItem.find()
-      .select("itemCode name quantity price specifications")
+      .select(
+        "itemCode name description hsnCode uom quantity price specifications"
+      )
       .sort({ name: 1 });
 
     return res.status(200).json({
@@ -184,7 +212,17 @@ export const getLineItemDetails = async (req, res) => {
 export const updateLineItem = async (req, res) => {
   try {
     const { lineItemId } = req.params;
-    const { itemCode, name, quantity, price, specifications } = req.body;
+
+    const {
+      itemCode,
+      name,
+      description,
+      hsnCode,
+      uom,
+      quantity,
+      price,
+      specifications,
+    } = req.body;
 
     // Find existing line item
     const lineItem = await LineItem.findById(lineItemId);
@@ -221,6 +259,26 @@ export const updateLineItem = async (req, res) => {
       }
 
       lineItem.name = name.trim();
+    }
+
+    // Validate and update optional string fields
+    const optionalStringFields = {
+      description,
+      hsnCode,
+      uom,
+    };
+
+    for (const [field, value] of Object.entries(optionalStringFields)) {
+      if (value !== undefined) {
+        if (typeof value !== "string") {
+          return res.status(400).json({
+            success: false,
+            message: `${field} must be a string.`,
+          });
+        }
+
+        lineItem[field] = value.trim();
+      }
     }
 
     // Validate and update quantity
