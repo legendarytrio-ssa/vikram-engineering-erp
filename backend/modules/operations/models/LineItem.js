@@ -44,6 +44,24 @@ const LineItemSchema = new Schema(
       trim: true,
     },
 
+    description: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    hsnCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    uom: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     quantity: {
       type: Number,
       required: true,

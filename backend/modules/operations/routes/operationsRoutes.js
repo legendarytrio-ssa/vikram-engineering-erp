@@ -32,7 +32,8 @@ import {
   createVendor,
   getAllVendors,
   getVendorDetails,
-  updateVendorTotalOrderBooked
+  updateVendorTotalOrderBooked,
+  updateVendorDetails,
 } from "../controllers/vendorController.js";
 
 import {
@@ -51,6 +52,7 @@ import {
 } from "../controllers/masterLedgerController.js";
 
 import createGeneralPurchaseBillRoutes from "./generalPurchaseBillRoutes.js";
+import createGeneralPurchaseOrderRoutes from "./generalPurchaseOrderRoutes.js";
 
 const router = express.Router();
 
@@ -176,6 +178,8 @@ router.get("/vendors", getAllVendors);
 
 router.get("/vendors/:vendorId", getVendorDetails);
 
+router.put("/vendors/:vendorId", updateVendorDetails);
+
 router.patch(
   "/vendors/:vendorId/total-order-booked",
   updateVendorTotalOrderBooked
@@ -226,6 +230,16 @@ router.delete("/line-items/:lineItemId", deleteLineItem);
 router.use(
   "/general-purchase-bills",
   createGeneralPurchaseBillRoutes(upload)
+);
+
+
+// ==================================================
+// GENERAL PURCHASE ORDER ROUTES
+// ==================================================
+
+router.use(
+  "/general-purchase-orders",
+  createGeneralPurchaseOrderRoutes(upload)
 );
 
 export default router;
