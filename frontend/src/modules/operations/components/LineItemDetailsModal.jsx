@@ -43,6 +43,9 @@ export default function LineItemDetailsModal({
 
   const [itemCode, setItemCode] = useState("");
   const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [hsnCode, setHsnCode] = useState("");
+  const [uom, setUom] = useState("");
   const [quantity, setQuantity] = useState("");
   const [price, setPrice] = useState("");
   const [specifications, setSpecifications] = useState([]);
@@ -50,6 +53,9 @@ export default function LineItemDetailsModal({
   const populateForm = (data) => {
     setItemCode(data.itemCode || "");
     setName(data.name || "");
+    setDescription(data.description || "");
+    setHsnCode(data.hsnCode || "");
+    setUom(data.uom || "");
     setQuantity(data.quantity ?? 0);
     setPrice(data.price ?? "");
 
@@ -160,6 +166,9 @@ export default function LineItemDetailsModal({
       const updatedData = await updateLineItem(lineItemId, {
         itemCode: itemCode.trim(),
         name: name.trim(),
+        description: description.trim(),
+        hsnCode: hsnCode.trim(),
+        uom: uom.trim(),
         quantity: Number(quantity),
         price: Number(price),
         specifications: cleanedSpecifications,
@@ -181,7 +190,7 @@ export default function LineItemDetailsModal({
     "w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-emerald-500";
 
   const displayClass =
-    "rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white";
+    "rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2.5 text-sm text-white min-h-[42px]";
 
   const renderField = (label, value, setter, options = {}) => {
     const {
@@ -312,6 +321,18 @@ export default function LineItemDetailsModal({
                   )}
 
                   {renderField(
+                    "HSN Code",
+                    hsnCode,
+                    setHsnCode
+                  )}
+
+                  {renderField(
+                    "Unit of Measurement (UOM)",
+                    uom,
+                    setUom
+                  )}
+
+                  {renderField(
                     "Quantity",
                     quantity,
                     setQuantity,
@@ -334,6 +355,29 @@ export default function LineItemDetailsModal({
                     }
                   )}
 
+                </div>
+
+                {/* Description */}
+                <div className="mt-4">
+                  <label className="mb-2 block text-xs font-medium text-zinc-500">
+                    Description
+                  </label>
+
+                  {editMode ? (
+                    <textarea
+                      value={description}
+                      onChange={(e) =>
+                        setDescription(e.target.value)
+                      }
+                      rows={3}
+                      placeholder="Enter item description"
+                      className={`${inputClass} resize-none`}
+                    />
+                  ) : (
+                    <div className={`${displayClass} min-h-[76px] whitespace-pre-wrap`}>
+                      {description || "—"}
+                    </div>
+                  )}
                 </div>
               </div>
 

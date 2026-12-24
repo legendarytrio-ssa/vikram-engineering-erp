@@ -72,3 +72,21 @@ export const updateLineItem = async (lineItemId, updatedData) => {
 
   return response.data.data;
 };
+
+// ==================================================
+// DELETE LINE ITEM
+// ==================================================
+
+export const deleteLineItem = async (lineItemId) => {
+  const response = await operationsApi.delete(
+    `/line-items/${lineItemId}`
+  );
+
+  if (!response.data.success) {
+    throw new Error(
+      response.data.message || "Unable to delete line item."
+    );
+  }
+
+  return response.data.data;
+};
