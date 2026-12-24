@@ -34,7 +34,7 @@ const purchaseOptions = [
       "Manage regular purchases and procurement activities that are not linked to any specific project.",
     action: "Explore",
     icon: ShoppingCart,
-    path: "/operations/purchase/general-purchase",
+    path: "/operations/purchase/general-purchase-orders",
   },
   {
     id: 3,

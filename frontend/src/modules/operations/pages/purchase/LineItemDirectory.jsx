@@ -36,17 +36,12 @@ const getErrorMessage = (error) => {
   );
 };
 
-const formatCurrency = (amount = 0) => {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2,
-  }).format(Number(amount) || 0);
-};
-
 const initialFormData = {
   itemCode: "",
   name: "",
+  description: "",
+  hsnCode: "",
+  uom: "",
   quantity: "0",
   price: "",
   specifications: [],
@@ -110,6 +105,9 @@ function CreateLineItemModal({ onClose, onCreated }) {
 
     const itemCode = formData.itemCode.trim();
     const name = formData.name.trim();
+    const description = formData.description.trim();
+    const hsnCode = formData.hsnCode.trim();
+    const uom = formData.uom.trim();
     const quantity = Number(formData.quantity);
     const price = Number(formData.price);
 
@@ -162,6 +160,9 @@ function CreateLineItemModal({ onClose, onCreated }) {
       await createLineItem({
         itemCode,
         name,
+        description,
+        hsnCode,
+        uom,
         quantity,
         price,
         specifications,
@@ -231,6 +232,7 @@ function CreateLineItemModal({ onClose, onCreated }) {
 
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
 
+                {/* ITEM CODE */}
                 <div>
                   <label className={labelClass}>
                     Item Code <span className="text-red-400">*</span>
@@ -247,6 +249,7 @@ function CreateLineItemModal({ onClose, onCreated }) {
                   />
                 </div>
 
+                {/* ITEM NAME */}
                 <div>
                   <label className={labelClass}>
                     Item Name <span className="text-red-400">*</span>
@@ -263,6 +266,39 @@ function CreateLineItemModal({ onClose, onCreated }) {
                   />
                 </div>
 
+                {/* HSN CODE */}
+                <div>
+                  <label className={labelClass}>
+                    HSN Code
+                  </label>
+
+                  <input
+                    type="text"
+                    name="hsnCode"
+                    value={formData.hsnCode}
+                    onChange={handleChange}
+                    placeholder="Enter HSN code"
+                    className={inputClass}
+                  />
+                </div>
+
+                {/* UOM */}
+                <div>
+                  <label className={labelClass}>
+                    Unit of Measurement (UOM)
+                  </label>
+
+                  <input
+                    type="text"
+                    name="uom"
+                    value={formData.uom}
+                    onChange={handleChange}
+                    placeholder="e.g. Nos, Kg, Meter"
+                    className={inputClass}
+                  />
+                </div>
+
+                {/* QUANTITY */}
                 <div>
                   <label className={labelClass}>
                     Quantity <span className="text-red-400">*</span>
@@ -280,6 +316,7 @@ function CreateLineItemModal({ onClose, onCreated }) {
                   />
                 </div>
 
+                {/* PRICE */}
                 <div>
                   <label className={labelClass}>
                     Price (₹) <span className="text-red-400">*</span>
@@ -298,6 +335,22 @@ function CreateLineItemModal({ onClose, onCreated }) {
                   />
                 </div>
 
+              </div>
+
+              {/* DESCRIPTION */}
+              <div className="mt-5">
+                <label className={labelClass}>
+                  Description
+                </label>
+
+                <textarea
+                  name="description"
+                  value={formData.description}
+                  onChange={handleChange}
+                  rows={3}
+                  placeholder="Enter item description..."
+                  className={`${inputClass} resize-none`}
+                />
               </div>
             </div>
 
@@ -443,7 +496,7 @@ function LineItemTable({ items, onViewDetails }) {
   return (
     <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[380px] text-left">
+        <table className="w-full min-w-[420px] text-left">
           <thead>
             <tr className="border-b border-zinc-800 bg-zinc-900/80">
               <th className="px-4 py-4 text-xs font-semibold tracking-wider text-zinc-400">
@@ -451,10 +504,14 @@ function LineItemTable({ items, onViewDetails }) {
               </th>
 
               <th className="px-4 py-4 text-xs font-semibold tracking-wider text-zinc-400">
-                Price
+                Item Code
               </th>
 
-              <th className="w-28 px-4 py-4 text-center text-xs font-semibold tracking-wider text-zinc-400">
+              <th className="px-4 py-4 text-xs font-semibold tracking-wider text-zinc-400">
+                HSN Code
+              </th>
+
+              <th className="w-20 px-4 py-4 text-center text-xs font-semibold tracking-wider text-zinc-400">
                 Details
               </th>
             </tr>
@@ -471,14 +528,14 @@ function LineItemTable({ items, onViewDetails }) {
                     <p className="text-sm font-medium text-zinc-200">
                       {item.name}
                     </p>
-
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {item.itemCode}
-                    </p>
                   </td>
 
-                  <td className="px-4 py-4 text-sm font-medium text-zinc-300">
-                    {formatCurrency(item.price)}
+                  <td className="px-4 py-4 text-sm text-zinc-400">
+                    {item.itemCode || "—"}
+                  </td>
+
+                  <td className="px-4 py-4 text-sm text-zinc-400">
+                    {item.hsnCode || "—"}
                   </td>
 
                   <td className="px-4 py-4 text-center">
@@ -496,7 +553,7 @@ function LineItemTable({ items, onViewDetails }) {
             ) : (
               <tr>
                 <td
-                  colSpan={3}
+                  colSpan={4}
                   className="px-4 py-12 text-center text-sm text-zinc-500"
                 >
                   No line items in this column.
@@ -560,7 +617,8 @@ export default function LineItemDirectory() {
     return lineItems.filter(
       (item) =>
         item.name?.toLowerCase().includes(query) ||
-        item.itemCode?.toLowerCase().includes(query)
+        item.itemCode?.toLowerCase().includes(query) ||
+        item.hsnCode?.toLowerCase().includes(query)
     );
   }, [lineItems, search]);
 
@@ -634,8 +692,8 @@ export default function LineItemDirectory() {
               </h2>
 
               <p className="mt-3 max-w-2xl text-sm leading-6 text-zinc-400">
-                Browse the available line items, view their prices,
-                and access their specifications.
+                Browse the available line items, view their item codes,
+                HSN codes, and access their specifications.
               </p>
             </div>
 
@@ -696,7 +754,7 @@ export default function LineItemDirectory() {
               type="text"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search by item name or item code..."
+              placeholder="Search by item name, item code or HSN code..."
               className="w-full rounded-lg border border-zinc-800 bg-zinc-900 py-3 pl-10 pr-4 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-emerald-500/50"
             />
           </div>

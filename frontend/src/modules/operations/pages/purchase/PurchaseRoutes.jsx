@@ -2,14 +2,16 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import PurchaseHub from "./PurchaseHub";
-import ProjectPurchaseDashboard from "./ProjectPurchaseDashboard";
-import EditPurchaseOrder from "./EditPurchaseOrder";
+
 import VendorDirectory from "./VendorDirectory";
 import VendorDetails from "./VendorDetails";
 import LineItemDirectory from "./LineItemDirectory";
 import CreatePurchaseBill from "./CreatePurchaseBill";
 import CreateGeneralPurchaseBill from "./CreateGeneralPurchaseBill";
 import GeneralPurchaseBillDirectory from "./GeneralPurchaseBillDirectory";
+import GeneralPurchaseOrderDirectory from "./GeneralPurchaseOrderDirectory";
+import GeneralPurchaseOrderDetails from "./GeneralPurchaseOrderDetails";
+import EditGeneralPurchaseOrder from "./EditGeneralPurchaseOrder";
 
 export default function PurchaseRoutes() {
   return (
@@ -29,17 +31,23 @@ export default function PurchaseRoutes() {
         path="line-items"
         element={<LineItemDirectory />}
       />
-
-      {/* PROJECT PURCHASE ROUTES */}
+      {/* General Purchase Order Routes */}
       <Route
-        path="projects/:projectId/purchase-orders/new"
-        element={<ProjectPurchaseDashboard />}
+        path="general-purchase-orders"
+        element={<GeneralPurchaseOrderDirectory />}
       />
 
       <Route
-        path="projects/:projectId/purchase-orders/:poId/edit"
-        element={<EditPurchaseOrder />}
+        path="general-purchase-orders/:poId/edit"
+        element={<EditGeneralPurchaseOrder />}
       />
+
+      <Route
+        path="general-purchase-orders/:poId"
+        element={<GeneralPurchaseOrderDetails />}
+      />
+
+
 
       {/* PURCHASE BILL ROUTES */}
       <Route
