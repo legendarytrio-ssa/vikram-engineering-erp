@@ -35,6 +35,7 @@ export default function DataTable({
   const tableRef = useRef(null);
 
   const [scrollWidth, setScrollWidth] = useState(0);
+  const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
 
   // Allow horizontal scrolling with Shift + mouse wheel while hovering the table,
   // even when the page is scrolled to the middle of a tall directory.
@@ -58,19 +59,22 @@ export default function DataTable({
     if (!topScrollbar) return;
 
     const table = tableRef.current;
-    if (!table) return;
+    const scroller = tableScrollRef.current;
+    if (!table || !scroller) return;
 
     const updateWidth = () => {
-      setScrollWidth(table.offsetWidth);
+      setScrollWidth(scroller.scrollWidth);
+      setHasHorizontalOverflow(scroller.scrollWidth > scroller.clientWidth + 1);
     };
 
     const observer = new ResizeObserver(updateWidth);
 
     observer.observe(table);
+    observer.observe(scroller);
     updateWidth();
 
     return () => observer.disconnect();
-  }, [topScrollbar]);
+  }, [topScrollbar, rows, loading]);
 
   const syncTopScroll = () => {
     if (topScrollRef.current && tableScrollRef.current) {
@@ -97,9 +101,9 @@ export default function DataTable({
 
   return (
     <div className="overflow-clip rounded-xl border border-zinc-800 bg-zinc-900/50 shadow-lg shadow-black/10">
-      {/* Sticky top horizontal scrollbar: stays reachable while scrolling tall tables */}
-      {topScrollbar && (
-        <div className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-sm">
+      {/* Sticky top horizontal scrollbar: shown only when the table overflows horizontally */}
+      {topScrollbar && hasHorizontalOverflow && (
+        <div className="sticky top-14 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-sm">
           <div className="flex items-center justify-end gap-1.5 px-3 py-1 text-[10px] text-zinc-500">
             <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-sans text-[10px] text-zinc-300">
               Shift

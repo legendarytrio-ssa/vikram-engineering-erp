@@ -15,6 +15,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import salesApi from "../services/salesApi";
+import WorkspaceNav from "../components/WorkspaceNav";
 
 const TYPE_STYLES = {
   GOVT: "bg-sky-500/10 text-sky-400 border-sky-500/20",
@@ -349,6 +350,8 @@ export default function ClientDashboard() {
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
+      <WorkspaceNav eyebrow="CLIENT LEDGER" />
+
       <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
         <Link
           to="/sales/clients"

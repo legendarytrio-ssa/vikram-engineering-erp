@@ -834,14 +834,15 @@ export default function TenderDirectory() {
   ];
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-zinc-950 text-zinc-100">
+    <main className="relative min-h-screen overflow-clip bg-zinc-950 text-zinc-100">
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -top-48 left-1/2 h-[520px] w-[840px] -translate-x-1/2 rounded-full bg-emerald-500/[0.06] blur-[130px]" />
         <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
       </div>
 
+      <Header eyebrow="TENDER DIRECTORY" />
+
       <div className="relative mx-auto max-w-[1600px] px-5 py-7 sm:px-8 lg:px-10">
-        <Header eyebrow="TENDER DIRECTORY" />
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
           <Link

@@ -6,8 +6,6 @@ import {
   ArrowLeft,
   ArrowUpRight,
   FolderKanban,
-  ChevronLeft,
-  ChevronRight,
   RefreshCw,
   X,
 } from "lucide-react";
@@ -54,61 +52,6 @@ export default function ProjectDirectory() {
   const [uploadBusyKey, setUploadBusyKey] = useState(null);
   const [actionError, setActionError] = useState("");
   const [chatProject, setChatProject] = useState(null);
-  const tableViewportRef = useRef(null);
-  const [scrollMetrics, setScrollMetrics] = useState({ left: 0, max: 0 });
-
-  // ProjectTable owns the actual table markup. Find its horizontally scrollable
-  // ancestor so the navigation controls work without changing ProjectTable.
-  const getTableScroller = useCallback(() => {
-    const root = tableViewportRef.current;
-    if (!root) return null;
-
-    const table = root.querySelector("table");
-    if (!table) return root;
-
-    let element = table.parentElement;
-    while (element && element !== root) {
-      if (element.scrollWidth > element.clientWidth + 2) return element;
-      element = element.parentElement;
-    }
-
-    return root;
-  }, []);
-
-  const updateScrollMetrics = useCallback(() => {
-    const scroller = getTableScroller();
-    if (!scroller) {
-      setScrollMetrics({ left: 0, max: 0 });
-      return;
-    }
-
-    setScrollMetrics({
-      left: scroller.scrollLeft,
-      max: Math.max(0, scroller.scrollWidth - scroller.clientWidth),
-    });
-  }, [getTableScroller]);
-
-  const scrollTable = useCallback((direction) => {
-    const scroller = getTableScroller();
-    if (!scroller) return;
-
-    scroller.scrollBy({
-      left: direction * Math.max(260, scroller.clientWidth * 0.7),
-      behavior: "smooth",
-    });
-  }, [getTableScroller]);
-
-  const jumpTable = useCallback((position) => {
-    const scroller = getTableScroller();
-    if (!scroller) return;
-
-    const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-    const positions = { start: 0, middle: 0.5, end: 1 };
-    scroller.scrollTo({
-      left: max * positions[position],
-      behavior: "smooth",
-    });
-  }, [getTableScroller]);
 
   const fetchDelivered = useCallback(async () => {
     try {
@@ -204,22 +147,6 @@ export default function ProjectDirectory() {
     );
   }, [currentProjects, query]);
 
-  useEffect(() => {
-    const scroller = getTableScroller();
-    if (!scroller) return undefined;
-    scroller.classList.add("project-directory-scroll");
-
-    const handleScroll = () => updateScrollMetrics();
-    scroller.addEventListener("scroll", handleScroll, { passive: true });
-    window.addEventListener("resize", handleScroll);
-    updateScrollMetrics();
-
-    return () => {
-      scroller.removeEventListener("scroll", handleScroll);
-      window.removeEventListener("resize", handleScroll);
-    };
-  }, [getTableScroller, updateScrollMetrics, filteredProjects.length, currentLoading, activeTab]);
-
   const handleViewProjectDoc = useCallback(async (doc) => {
     try {
       setActionError("");
@@ -312,8 +239,9 @@ export default function ProjectDirectory() {
         <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
       </div>
 
-      <div className="relative mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10">
-        <Header eyebrow="PROJECT DIRECTORY" />
+      <Header eyebrow="PROJECT DIRECTORY" />
+
+      <div className="relative mx-auto max-w-[1600px] px-5 py-7 sm:px-8 lg:px-10">
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
           <Link
@@ -407,7 +335,7 @@ export default function ProjectDirectory() {
             placeholder="Search project, code, or client…"
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
+          <div className="flex items-center justify-end gap-3">
             {currentLoading ? (
               <LoadingChip label="Loading projects…" />
             ) : (
@@ -415,55 +343,6 @@ export default function ProjectDirectory() {
                 {filteredProjects.length} of {currentProjects.length} projects
               </span>
             )}
-
-            <div
-              className="flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900/80 p-1"
-              role="group"
-              aria-label="Horizontal project table navigation"
-            >
-              {[
-                { key: "start", label: "Core", active: scrollMetrics.max === 0 || scrollMetrics.left / Math.max(scrollMetrics.max, 1) < 0.33 },
-                { key: "middle", label: "Docs", active: scrollMetrics.max > 0 && scrollMetrics.left / scrollMetrics.max >= 0.33 && scrollMetrics.left / scrollMetrics.max < 0.75 },
-                { key: "end", label: "Finance", active: scrollMetrics.max > 0 && scrollMetrics.left / scrollMetrics.max >= 0.75 },
-              ].map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => jumpTable(item.key)}
-                  disabled={scrollMetrics.max === 0}
-                  className={`rounded-lg px-3 py-2 text-[11px] font-semibold transition disabled:cursor-default disabled:opacity-50 ${
-                    item.active
-                      ? "bg-emerald-500/10 text-emerald-300"
-                      : "text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200"
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-
-              <span className="mx-1 h-5 w-px bg-zinc-700" aria-hidden="true" />
-
-              <button
-                type="button"
-                onClick={() => scrollTable(-1)}
-                disabled={scrollMetrics.left <= 1}
-                aria-label="Scroll project table left"
-                title="Scroll left"
-                className="grid h-8 w-8 place-items-center rounded-lg bg-zinc-800 text-zinc-400 transition hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollTable(1)}
-                disabled={scrollMetrics.left >= scrollMetrics.max - 1}
-                aria-label="Scroll project table right"
-                title="Scroll right"
-                className="grid h-8 w-8 place-items-center rounded-lg bg-zinc-800 text-zinc-400 transition hover:text-emerald-300 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
           </div>
         </section>
 
@@ -499,25 +378,7 @@ export default function ProjectDirectory() {
               }
             />
           ) : (
-            <div
-              ref={tableViewportRef}
-              className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/70"
-            >
-              <style>{`
-                .project-directory-scroll {
-                  scrollbar-width: thin;
-                  scrollbar-color: #3f3f46 #18181b;
-                  scroll-behavior: smooth;
-                }
-                .project-directory-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
-                .project-directory-scroll::-webkit-scrollbar-track { background: #18181b; }
-                .project-directory-scroll::-webkit-scrollbar-thumb {
-                  background: #3f3f46;
-                  border: 2px solid #18181b;
-                  border-radius: 9999px;
-                }
-                .project-directory-scroll::-webkit-scrollbar-thumb:hover { background: #10b981; }
-              `}</style>
+            <div className="overflow-clip rounded-xl border border-zinc-800 bg-zinc-900/70">
               <ProjectTable
                 projects={filteredProjects}
                 loading={currentLoading}
@@ -531,23 +392,6 @@ export default function ProjectDirectory() {
                 highlightKey={highlightId}
                 onHighlightEnd={clearHighlight}
               />
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-950/70 px-4 py-3">
-                <div className="flex items-center gap-2 text-xs text-zinc-500">
-                  <span className="text-emerald-400" aria-hidden="true">↔</span>
-                  <span>
-                    {scrollMetrics.max === 0
-                      ? "All project columns are visible"
-                      : scrollMetrics.left / scrollMetrics.max < 0.33
-                        ? "Viewing core project details · Scroll right for documents and finance"
-                        : scrollMetrics.left / scrollMetrics.max < 0.75
-                          ? "Viewing document columns · Continue right for finance"
-                          : "Viewing finance and delivery columns · Scroll left for project details"}
-                  </span>
-                </div>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-zinc-600">
-                  Horizontal table navigation
-                </span>
-              </div>
             </div>
           )}
         </section>

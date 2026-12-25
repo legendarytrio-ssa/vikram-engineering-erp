@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { openCeoWorkspace } from "../modules/sales/utils/ceoAccess";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -86,18 +87,10 @@ function Reveal({ children, delay = 0, className = "" }) {
 export default function DepartmentSelection() {
   const navigate = useNavigate();
 
-  const handleCeoAccess = () => {
-    const password = window.prompt("Enter CEO Access Password:");
-
-    if (password === "admin") {
-      navigate("/ceo/ceo-dashboard");
-    } else if (password !== null) {
-      alert("Unauthorized: Incorrect password.");
-    }
-  };
+  const handleCeoAccess = () => openCeoWorkspace(navigate);
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-zinc-950 text-zinc-100">
+    <main className="relative min-h-screen overflow-clip bg-zinc-950 text-zinc-100">
       {/* Background decoration */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -right-40 -top-48 h-[500px] w-[500px] rounded-full bg-emerald-500/[0.07] blur-[120px]" />

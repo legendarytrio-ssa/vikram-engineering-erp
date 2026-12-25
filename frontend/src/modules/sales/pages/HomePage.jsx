@@ -57,14 +57,15 @@ export default function HomePage() {
   );
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-zinc-950 text-zinc-100">
+    <main className="relative min-h-screen overflow-clip bg-zinc-950 text-zinc-100">
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -top-48 left-1/2 h-[520px] w-[840px] -translate-x-1/2 rounded-full bg-emerald-500/[0.07] blur-[130px]" />
         <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
       </div>
 
+      <Header eyebrow="OVERVIEW" />
+
       <div className="relative mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10">
-        <Header eyebrow="OVERVIEW" />
 
         <section className="grid gap-10 pb-14 pt-12 md:grid-cols-[1.25fr_0.75fr] md:items-end md:pt-20">
           <div>

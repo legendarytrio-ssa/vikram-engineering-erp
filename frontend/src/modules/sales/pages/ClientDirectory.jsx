@@ -289,8 +289,9 @@ export default function ClientDirectory() {
         <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
       </div>
 
-      <div className="relative mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10">
-        <Header eyebrow="CLIENT DIRECTORY" />
+      <Header eyebrow="CLIENT DIRECTORY" />
+
+      <div className="relative mx-auto max-w-[1600px] px-5 py-7 sm:px-8 lg:px-10">
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
           <Link

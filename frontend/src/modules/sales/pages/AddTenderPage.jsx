@@ -173,8 +173,9 @@ export default function AddTenderPage() {
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
+      <Header eyebrow="NEW TENDER" />
+
       <div className="mx-auto max-w-5xl px-5 py-7 sm:px-8 lg:px-10">
-        <Header />
 
         <button
           onClick={() => navigate("/sales")}
