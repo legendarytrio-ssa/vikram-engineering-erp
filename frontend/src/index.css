@@ -100,11 +100,69 @@ select {
   animation: drawer-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
+/* One-time blink/highlight for a row reached from the Client Directory. */
+@keyframes directory-row-highlight {
+  0%,
+  100% {
+    background-color: rgb(16 185 129 / 0);
+    box-shadow: inset 3px 0 0 0 rgb(52 211 153 / 0);
+  }
+  15%,
+  45%,
+  75% {
+    background-color: rgb(16 185 129 / 0.24);
+    box-shadow: inset 3px 0 0 0 rgb(52 211 153 / 0.95);
+  }
+  30%,
+  60%,
+  90% {
+    background-color: rgb(16 185 129 / 0.05);
+    box-shadow: inset 3px 0 0 0 rgb(52 211 153 / 0.4);
+  }
+}
+
+.directory-row-highlight {
+  background-color: rgb(16 185 129 / 0.16);
+  animation: directory-row-highlight 1.8s ease-in-out 1 both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton::after,
   .rise-in,
   .overlay-in,
-  .drawer-in {
+  .drawer-in,
+  .directory-row-highlight {
     animation: none;
   }
+}
+
+
+/* ERP custom horizontal scrollbar */
+.erp-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #52525b #18181b;
+}
+
+.erp-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.erp-scrollbar::-webkit-scrollbar-track {
+  background: #18181b;
+  border-radius: 10px;
+}
+
+.erp-scrollbar::-webkit-scrollbar-thumb {
+  background: #52525b;
+  border-radius: 10px;
+  border: 2px solid #18181b;
+}
+
+.erp-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #3b82f6;
+}
+
+.erp-scrollbar::-webkit-scrollbar-corner {
+  background: transparent;
 }

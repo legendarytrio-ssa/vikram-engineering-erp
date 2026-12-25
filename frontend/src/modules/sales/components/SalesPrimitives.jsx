@@ -301,6 +301,8 @@ export function ProjectTable({
   onUploadPaymentDetails,
   onUpdateProjectShortDescription,
   onJoinChat,
+  highlightKey = null,
+  onHighlightEnd,
 }) {
   const isDelivered = type === "DELIVERED";
 
@@ -534,6 +536,9 @@ export function ProjectTable({
       skeletonRows={4}
       minWidth={isDelivered ? "1850px" : "1400px"}
       caption={isDelivered ? "Delivered projects" : "Ongoing projects"}
+      topScrollbar
+      highlightKey={highlightKey}
+      onHighlightEnd={onHighlightEnd}
       empty={
         <span className="inline-flex items-center gap-2">
           <FolderKanban size={17} />

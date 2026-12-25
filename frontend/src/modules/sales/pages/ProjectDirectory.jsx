@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import {
   AlertTriangle,
@@ -38,6 +38,10 @@ export default function ProjectDirectory() {
     refresh,
     setProjects,
   } = useSalesWorkspace();
+
+  const [searchParams, setSearchParams] = useSearchParams();
+  const highlightId = searchParams.get("highlight");
+  const highlightTabApplied = useRef(false);
 
   const [activeTab, setActiveTab] = useState("ONGOING");
   const [query, setQuery] = useState("");
@@ -142,6 +146,31 @@ export default function ProjectDirectory() {
     fetchDelivered();
     fetchCancelled();
   }, [fetchDelivered, fetchCancelled]);
+
+  useEffect(() => {
+    if (!highlightId || highlightTabApplied.current) return;
+
+    const targetTab = projects.some((project) => project._id === highlightId)
+      ? "ONGOING"
+      : deliveredProjects.some((project) => project._id === highlightId)
+        ? "DELIVERED"
+        : cancelledProjects.some((project) => project._id === highlightId)
+          ? "CANCELLED"
+          : null;
+
+    if (targetTab) {
+      highlightTabApplied.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveTab(targetTab);
+    }
+  }, [highlightId, projects, deliveredProjects, cancelledProjects]);
+
+  const clearHighlight = () => {
+    if (!searchParams.has("highlight")) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("highlight");
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const handleRefresh = () => {
     setActionError("");
@@ -277,7 +306,7 @@ export default function ProjectDirectory() {
   }, [setProjects]);
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-zinc-950 text-zinc-100">
+    <main className="relative min-h-screen overflow-clip bg-zinc-950 text-zinc-100">
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -top-48 left-1/2 h-[520px] w-[840px] -translate-x-1/2 rounded-full bg-emerald-500/[0.06] blur-[130px]" />
         <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
@@ -498,7 +527,9 @@ export default function ProjectDirectory() {
                 onDownloadProjectDoc={handleDownloadProjectDoc}
                 onUploadPaymentDetails={handleUploadPaymentDetails}
                 onUpdateProjectShortDescription={handleUpdateProjectShortDescription}
-              onJoinChat={setChatProject}
+                onJoinChat={setChatProject}
+                highlightKey={highlightId}
+                onHighlightEnd={clearHighlight}
               />
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 bg-zinc-950/70 px-4 py-3">
                 <div className="flex items-center gap-2 text-xs text-zinc-500">
