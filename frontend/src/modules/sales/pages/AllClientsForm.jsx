@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   ArrowLeft,
-  Building2,
   Check,
   ChevronDown,
   CirclePlus,
@@ -14,6 +13,7 @@ import {
 } from "lucide-react";
 
 import salesApi from "../services/salesApi";
+import WorkspaceNav from "../components/WorkspaceNav";
 
 const CLIENT_TYPES = [
   { value: "GOVT", label: "Government (GOVT)" },
@@ -154,28 +154,9 @@ export default function AllClientsForm() {
 
   return (
     <main className="min-h-screen bg-zinc-950 text-zinc-100">
+      <WorkspaceNav eyebrow="NEW CLIENT" />
+
       <div className="mx-auto max-w-4xl px-5 py-7 sm:px-8 lg:px-10">
-
-        {/* Header & Back Nav omitted for brevity, keep yours exactly the same */}
-        <header className="flex flex-col gap-5 border-b border-zinc-800 pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <Link to="/" className="flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-600 text-white">
-              <Building2 size={19} />
-            </span>
-            <span>
-              <span className="block text-sm font-semibold tracking-tight text-zinc-100">
-                Vikram Engineering
-              </span>
-              <span className="mt-0.5 block text-[11px] tracking-[0.13em] text-zinc-400">
-                ERP WORKSPACE
-              </span>
-            </span>
-          </Link>
-          <span className="w-fit rounded-full border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-medium text-zinc-300">
-            CLIENT DIRECTORY
-          </span>
-        </header>
-
         <button
           onClick={() => navigate("/sales/tenders/new")}
           className="mt-7 inline-flex items-center gap-2 text-sm font-medium text-zinc-400 transition hover:text-zinc-200"

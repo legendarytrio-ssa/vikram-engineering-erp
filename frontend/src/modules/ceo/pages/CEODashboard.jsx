@@ -14,6 +14,7 @@ import {
   Home,
 } from 'lucide-react';
 import salesApi, { apiClient } from '../../sales/services/salesApi';
+import WorkspaceNav from '../../sales/components/WorkspaceNav';
 import ProjectTelemetryModal from '../components/ProjectTelemetryModal';
 
 const tabVariants = {
@@ -184,8 +185,10 @@ export default function CEODashboard() {
     : null;
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-slate-100 p-6 md:p-12 font-sans selection:bg-amber-500/30">
+    <div className="min-h-screen bg-[#09090b] text-slate-100 font-sans selection:bg-amber-500/30">
+      <WorkspaceNav eyebrow="EXECUTIVE WORKSPACE" />
 
+      <div className="p-6 md:p-12">
       {/* CSS injection for clean dark-mode scrollbars in the file lists */}
       <style dangerouslySetInnerHTML={{
         __html: `
@@ -388,6 +391,7 @@ export default function CEODashboard() {
         onViewFile={handleViewFile}
         onDownloadFile={handleDownloadFile}
       />
+      </div>
     </div>
   );
 }

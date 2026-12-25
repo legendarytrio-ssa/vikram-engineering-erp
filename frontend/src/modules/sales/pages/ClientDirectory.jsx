@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import ClientRecordsModal from "../components/clientRecordModal";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -36,6 +37,38 @@ const TYPE_LABELS = {
   MAIN_CONTRACTOR: "MAIN CONTRACTOR",
 };
 
+const STATUS_PILLS = {
+  PENDING: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  APPLIED: "border-sky-500/30 bg-sky-500/10 text-sky-300",
+  PO_ISSUED: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  CEO_APPROVED: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  LIVE: "border-teal-500/30 bg-teal-500/10 text-teal-300",
+  REJECTED: "border-rose-500/25 bg-rose-500/[0.08] text-rose-300",
+  ACTIVE: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
+  ON_HOLD: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  COMPLETED: "border-sky-500/30 bg-sky-500/10 text-sky-300",
+  CANCELLED: "border-rose-500/25 bg-rose-500/[0.08] text-rose-300",
+};
+
+const StatusChip = ({ status }) => (
+  <span
+    className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] ${
+      STATUS_PILLS[status] || "border-zinc-700 bg-zinc-800 text-zinc-300"
+    }`}
+  >
+    {(status || "PENDING").replace(/_/g, " ")}
+  </span>
+);
+
+const formatRecordDate = (value) =>
+  value
+    ? new Date(value).toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
+
 const currentFinancialYearStart = () => {
   const today = new Date();
   return today.getMonth() >= 3 ? today.getFullYear() : today.getFullYear() - 1;
@@ -65,6 +98,7 @@ export default function ClientDirectory() {
   const [financialYear, setFinancialYear] = useState(currentFinancialYearStart);
   const [financialSummary, setFinancialSummary] = useState(null);
   const [financialLoading, setFinancialLoading] = useState(true);
+  const [recordsModal, setRecordsModal] = useState(null);
 
   // Optional slide-over drawer for quick document management
   const [docClientId, setDocClientId] = useState(null);
@@ -83,6 +117,7 @@ export default function ClientDirectory() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchClients();
   }, [fetchClients]);
 
@@ -123,6 +158,61 @@ export default function ClientDirectory() {
       );
     });
   }, [clients, query, typeFilter]);
+
+  const modalType = recordsModal?.type;
+  const modalColumns = useMemo(() => {
+    if (modalType === "Tenders") {
+      return [
+        {
+          key: "code",
+          label: "Tender Code",
+          render: (tender) => (
+            <span className="font-mono text-xs text-zinc-200">{tender.code || "—"}</span>
+          ),
+        },
+        { key: "title", label: "Tender Title" },
+        {
+          key: "status",
+          label: "Status",
+          render: (tender) => <StatusChip status={tender.status} />,
+        },
+        {
+          key: "createdAt",
+          label: "Date",
+          render: (tender) => formatRecordDate(tender.createdAt),
+        },
+      ];
+    }
+
+    return [
+      {
+        key: "projectCode",
+        label: "Project Code",
+        render: (project) => (
+          <span className="font-mono text-xs text-zinc-200">
+            {project.projectCode || "—"}
+          </span>
+        ),
+      },
+      { key: "projectName", label: "Project Name" },
+      {
+        key: "status",
+        label: "Status",
+        render: (project) => <StatusChip status={project.status} />,
+      },
+      {
+        key: "createdAt",
+        label: "Date",
+        render: (project) => formatRecordDate(project.createdAt),
+      },
+    ];
+  }, [modalType]);
+
+  const handleOpenRecord = (record) => {
+    const directory = modalType === "Tenders" ? "tenders" : "projects";
+    setRecordsModal(null);
+    navigate(`/sales/${directory}?highlight=${record._id}`);
+  };
 
   const docClient = clients.find((c) => c._id === docClientId) || null;
 
@@ -192,15 +282,16 @@ export default function ClientDirectory() {
   });
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-zinc-950 text-zinc-100">
+    <main className="relative min-h-screen overflow-clip bg-zinc-950 text-zinc-100">
       {/* Ambient backdrop */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -top-48 left-1/2 h-[520px] w-[840px] -translate-x-1/2 rounded-full bg-sky-500/[0.06] blur-[130px]" />
         <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
       </div>
 
-      <div className="relative mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10">
-        <Header eyebrow="CLIENT DIRECTORY" />
+      <Header eyebrow="CLIENT DIRECTORY" />
+
+      <div className="relative mx-auto max-w-[1600px] px-5 py-7 sm:px-8 lg:px-10">
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
           <Link
@@ -240,7 +331,7 @@ export default function ClientDirectory() {
             Client Directory
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-400">
-            Select any client below to open their financial dashboard, inspect payment dues, and manage their Master Ledger.
+            Inspect each client's related tenders and projects, open their financial dashboard, and manage their Master Ledger.
           </p>
         </section>
 
@@ -397,8 +488,8 @@ export default function ClientDirectory() {
                   type="button"
                   onClick={() => setTypeFilter(chip.key)}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${isActive
-                      ? "border-sky-500/40 bg-sky-500/10 text-sky-300"
-                      : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                    ? "border-sky-500/40 bg-sky-500/10 text-sky-300"
+                    : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
                     }`}
                 >
                   {chip.label}
@@ -453,6 +544,8 @@ export default function ClientDirectory() {
               loading={loading}
               skeletonRows={6}
               empty="No clients found."
+              topScrollbar
+              stickyFirstColumn
               columns={[
                 {
                   key: "name",
@@ -526,6 +619,36 @@ export default function ClientDirectory() {
                   },
                 },
                 {
+                  key: "tenders",
+                  label: "Tenders",
+                  render: (client) => (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRecordsModal({ client, type: "Tenders" })
+                      }
+                      className="rounded-lg bg-blue-500/10 px-3 py-1.5 text-sm font-medium text-blue-400 transition hover:bg-blue-500/20"
+                    >
+                      {client.tenderCount ?? 0} Tenders
+                    </button>
+                  ),
+                },
+                {
+                  key: "projects",
+                  label: "Projects",
+                  render: (client) => (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRecordsModal({ client, type: "Projects" })
+                      }
+                      className="rounded-lg bg-emerald-500/10 px-3 py-1.5 text-sm font-medium text-emerald-400 transition hover:bg-emerald-500/20"
+                    >
+                      {client.projectCount ?? 0} Projects
+                    </button>
+                  ),
+                },
+                {
                   key: "actions",
                   label: "Actions",
                   align: "right",
@@ -541,6 +664,18 @@ export default function ClientDirectory() {
                   ),
                 },
               ]}
+            />
+          )}
+
+          {recordsModal && (
+            <ClientRecordsModal
+              key={`${recordsModal.client._id}-${recordsModal.type}`}
+              client={recordsModal.client}
+              type={recordsModal.type}
+              endpoint={`/clients/${recordsModal.client._id}/${recordsModal.type.toLowerCase()}`}
+              columns={modalColumns}
+              onClose={() => setRecordsModal(null)}
+              onRowClick={handleOpenRecord}
             />
           )}
         </section>

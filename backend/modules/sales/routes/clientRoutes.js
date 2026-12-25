@@ -5,7 +5,9 @@ import {
   getClientById,
   addClientFiles,
   deleteClientFile,
-  getClientFileUrl
+  getClientFileUrl,
+  getClientTenders,
+  getClientProjects,
 } from "../controllers/clientController.js";
 
 import { upload } from "../../../config/upload.js";
@@ -24,6 +26,8 @@ router.delete("/:id/files", deleteClientFile);
 router.get("/download-file", getClientFileUrl);
 
 
+router.get("/:clientId/tenders", getClientTenders);
+router.get("/:clientId/projects", getClientProjects);
 router.get("/:clientId/dashboard", getClientDashboard);
 router.post("/:clientId/ledger/entries", addLedgerEntry);
 router.patch("/:clientId/ledger/order-booked", updateOrderBooked);

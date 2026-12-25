@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
 import {
   AlertTriangle,
@@ -422,7 +422,7 @@ function NegotiationModal({ tender, projects, negotiation, onClose, onSave }) {
           </button>
         </div>
 
-        <div className="overflow-x-auto p-5">
+        <div className="erp-scrollbar overflow-x-auto p-5">
           <table className="w-full min-w-[820px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-zinc-800 bg-zinc-950/70">
@@ -541,6 +541,9 @@ export default function TenderDirectory() {
     setTenders,
   } = useSalesWorkspace();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const highlightId = searchParams.get("highlight");
+
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [viewTender, setViewTender] = useState(null);
@@ -554,6 +557,20 @@ export default function TenderDirectory() {
   useEffect(() => {
     saveTestState(testState);
   }, [testState]);
+
+  useEffect(() => {
+    if (!highlightId || tendersLoading) return;
+    document
+      .querySelector('[data-highlight-row="true"]')
+      ?.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+  }, [highlightId, tendersLoading]);
+
+  const clearHighlight = () => {
+    if (!searchParams.has("highlight")) return;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("highlight");
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const getDeal = (tender) => {
     if (!tender) return null;
@@ -817,14 +834,15 @@ export default function TenderDirectory() {
   ];
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-zinc-950 text-zinc-100">
+    <main className="relative min-h-screen overflow-clip bg-zinc-950 text-zinc-100">
       <div aria-hidden className="pointer-events-none absolute inset-0">
         <div className="absolute -top-48 left-1/2 h-[520px] w-[840px] -translate-x-1/2 rounded-full bg-emerald-500/[0.06] blur-[130px]" />
         <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_72%)]" />
       </div>
 
+      <Header eyebrow="TENDER DIRECTORY" />
+
       <div className="relative mx-auto max-w-[1600px] px-5 py-7 sm:px-8 lg:px-10">
-        <Header eyebrow="TENDER DIRECTORY" />
 
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
           <Link
@@ -973,7 +991,7 @@ export default function TenderDirectory() {
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/50 shadow-lg shadow-black/10">
+            <div className="erp-scrollbar overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-900/50 shadow-lg shadow-black/10">
               <table className="w-full min-w-[1400px] border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-zinc-800 bg-zinc-950/70">
@@ -1005,7 +1023,19 @@ export default function TenderDirectory() {
                     filteredTenders.map((tender, index) => (
                       <tr
                         key={tender._id}
-                        className="border-b border-zinc-800/60 align-top transition hover:bg-zinc-800/25 last:border-0"
+                        data-highlight-row={highlightId === tender._id ? "true" : undefined}
+                        onAnimationEnd={
+                          highlightId === tender._id
+                            ? (event) => {
+                                if (event.animationName === "directory-row-highlight") {
+                                  clearHighlight();
+                                }
+                              }
+                            : undefined
+                        }
+                        className={`border-b border-zinc-800/60 align-top transition hover:bg-zinc-800/25 last:border-0 ${
+                          highlightId === tender._id ? "directory-row-highlight" : ""
+                        }`}
                       >
                         {columns.map((col) => (
                           <td

@@ -1,14 +1,131 @@
+import mongoose from "mongoose";
 import Client from "../models/Client.js";
 import { deleteFileFromTigris, getDownloadUrl, uploadFilesToTigris } from "../../../utils/tigrisHelper.js";
 import MasterLedger from "../models/MasterLedger.js";
+import Tender from "../models/Tender.js";
+import Project from "../../../models/Project.js";
 
-// GET /api/clients
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const paginationFrom = (query) => ({
+  page: Math.max(1, parseInt(query.page, 10) || 1),
+  limit: Math.min(100, Math.max(1, parseInt(query.limit, 10) || 25)),
+});
+
+// GET /api/sales/clients/getAllClients
 export const getAllClients = async (req, res) => {
   try {
-    const clients = await Client.find().sort({ createdAt: -1 });
-    res.status(200).json(clients);
+    const [clients, tenderCounts, projectCounts] = await Promise.all([
+      Client.find().sort({ createdAt: -1 }).lean(),
+      Tender.aggregate([{ $group: { _id: "$client", count: { $sum: 1 } } }]),
+      Project.aggregate([{ $group: { _id: "$client", count: { $sum: 1 } } }]),
+    ]);
+
+    const toCountMap = (rows) =>
+      new Map(rows.map((row) => [String(row._id), row.count]));
+    const tendersByClient = toCountMap(tenderCounts);
+    const projectsByClient = toCountMap(projectCounts);
+
+    res.status(200).json(
+      clients.map((client) => ({
+        ...client,
+        tenderCount: tendersByClient.get(String(client._id)) || 0,
+        projectCount: projectsByClient.get(String(client._id)) || 0,
+      }))
+    );
   } catch (error) {
+    console.error("Fetch clients error:", error);
     res.status(500).json({ error: "Failed to fetch clients" });
+  }
+};
+
+// GET /api/sales/clients/:clientId/tenders
+export const getClientTenders = async (req, res) => {
+  try {
+    const { clientId } = req.params;
+    if (!mongoose.isValidObjectId(clientId)) {
+      return res.status(400).json({ error: "Invalid client ID." });
+    }
+
+    const { page, limit } = paginationFrom(req.query);
+    const search = String(req.query.search || "").trim();
+    const filter = { client: clientId };
+
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), "i");
+      filter.$or = [
+        { code: rx },
+        { title: rx },
+        { category: rx },
+        { status: rx },
+      ];
+    }
+
+    const [items, total] = await Promise.all([
+      Tender.find(filter)
+        .sort({ createdAt: -1 })
+        .select("code title category status createdAt")
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Tender.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
+  } catch (error) {
+    console.error("Fetch client tenders error:", error);
+    return res.status(500).json({ error: "Failed to fetch client tenders." });
+  }
+};
+
+// GET /api/sales/clients/:clientId/projects
+export const getClientProjects = async (req, res) => {
+  try {
+    const { clientId } = req.params;
+    if (!mongoose.isValidObjectId(clientId)) {
+      return res.status(400).json({ error: "Invalid client ID." });
+    }
+
+    const { page, limit } = paginationFrom(req.query);
+    const search = String(req.query.search || "").trim();
+    const filter = { client: clientId };
+
+    if (search) {
+      const rx = new RegExp(escapeRegex(search), "i");
+      filter.$or = [
+        { projectCode: rx },
+        { projectName: rx },
+        { shortDescription: rx },
+        { status: rx },
+      ];
+    }
+
+    const [items, total] = await Promise.all([
+      Project.find(filter)
+        .sort({ createdAt: -1 })
+        .select("projectCode projectName shortDescription status createdAt")
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+      Project.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
+  } catch (error) {
+    console.error("Fetch client projects error:", error);
+    return res.status(500).json({ error: "Failed to fetch client projects." });
   }
 };
 
