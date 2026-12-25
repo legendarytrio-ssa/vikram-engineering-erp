@@ -53,6 +53,7 @@ import {
 
 import createGeneralPurchaseBillRoutes from "./generalPurchaseBillRoutes.js";
 import createGeneralPurchaseOrderRoutes from "./generalPurchaseOrderRoutes.js";
+import projectPurchaseRoutes from "./projectPurchaseRoutes.js";
 
 const router = express.Router();
 
@@ -241,5 +242,12 @@ router.use(
   "/general-purchase-orders",
   createGeneralPurchaseOrderRoutes(upload)
 );
+
+
+// ==================================================
+// PROJECT PURCHASE ORDER ROUTES
+// ==================================================
+
+router.use("/project-purchase", projectPurchaseRoutes);
 
 export default router;

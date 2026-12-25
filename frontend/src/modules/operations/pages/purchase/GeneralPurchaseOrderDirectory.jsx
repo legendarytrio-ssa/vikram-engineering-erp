@@ -5,6 +5,10 @@ import {
   Plus,
   Search,
   RefreshCw,
+  Download,
+  CalendarDays,
+  IndianRupee,
+  TrendingUp,
   Eye,
   Pencil,
   XCircle,
@@ -39,6 +43,47 @@ const formatDate = (date) => {
     month: "short",
     year: "numeric",
   });
+};
+
+const getPOAmount = (po) =>
+  Number(po?.totalAmount ?? po?.grandTotal ?? po?.subTotal ?? 0) || 0;
+
+const getPOVendorName = (po) =>
+  po?.vendorDetails?.name ||
+  po?.vendor?.name ||
+  po?.vendorName ||
+  "Unknown Vendor";
+
+const getPOVendorId = (po) => {
+  const vendor = po?.vendor;
+  if (typeof vendor === "string") return vendor;
+  return vendor?._id || po?.vendorDetails?.vendor || "";
+};
+
+const formatCurrency = (amount) =>
+  Number(amount || 0).toLocaleString("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  });
+
+const formatCompactCurrency = (amount) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    notation: "compact",
+    maximumFractionDigits: 1,
+  }).format(Number(amount || 0));
+
+const getDateKey = (date) => {
+  if (!date) return "";
+  const parsed = new Date(date);
+  return Number.isNaN(parsed.getTime()) ? "" : parsed.toISOString().slice(0, 10);
+};
+
+const escapeCSV = (value) => {
+  const text = String(value ?? "");
+  return `"${text.replace(/"/g, '""')}"`;
 };
 
 const getTodayDate = () => {
@@ -1015,6 +1060,9 @@ const GeneralPurchaseOrderDirectory = () => {
   const [purchaseOrders, setPurchaseOrders] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [activeList, setActiveList] = useState("placed");
+  const [vendorFilter, setVendorFilter] = useState("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -1059,7 +1107,7 @@ const GeneralPurchaseOrderDirectory = () => {
   }, [loadPurchaseOrders]);
 
   // ==================================================
-  // SEPARATE PLACED AND CANCELLED ORDERS
+  // DASHBOARD STATISTICS
   // ==================================================
 
   const placedPurchaseOrders = purchaseOrders.filter(
@@ -1070,23 +1118,179 @@ const GeneralPurchaseOrderDirectory = () => {
     (po) => po.status === "Cancel"
   );
 
+  const totalPlacedValue = placedPurchaseOrders.reduce(
+    (sum, po) => sum + getPOAmount(po),
+    0
+  );
+
+  const averagePOValue = placedPurchaseOrders.length
+    ? totalPlacedValue / placedPurchaseOrders.length
+    : 0;
+
+  const cancellationRate = purchaseOrders.length
+    ? (cancelledPurchaseOrders.length / purchaseOrders.length) * 100
+    : 0;
+
+  const vendorOptions = Array.from(
+    new Map(
+      purchaseOrders.map((po) => [
+        getPOVendorId(po) || getPOVendorName(po),
+        {
+          id: getPOVendorId(po) || getPOVendorName(po),
+          name: getPOVendorName(po),
+        },
+      ])
+    ).values()
+  ).sort((a, b) => a.name.localeCompare(b.name));
+
+  // Last six calendar months, based on Placed POs only.
+  const monthlyPurchaseData = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (5 - index));
+
+    const year = date.getFullYear();
+    const month = date.getMonth();
+
+    const value = placedPurchaseOrders.reduce((sum, po) => {
+      if (!po.date) return sum;
+      const poDate = new Date(po.date);
+
+      if (
+        !Number.isNaN(poDate.getTime()) &&
+        poDate.getFullYear() === year &&
+        poDate.getMonth() === month
+      ) {
+        return sum + getPOAmount(po);
+      }
+
+      return sum;
+    }, 0);
+
+    return {
+      key: `${year}-${String(month + 1).padStart(2, "0")}`,
+      label: date.toLocaleDateString("en-IN", { month: "short" }),
+      value,
+    };
+  });
+
+  const maxMonthlyValue = Math.max(
+    ...monthlyPurchaseData.map((item) => item.value),
+    1
+  );
+
+  const vendorPurchaseData = Array.from(
+    placedPurchaseOrders.reduce((map, po) => {
+      const name = getPOVendorName(po);
+      const current = map.get(name) || { name, count: 0, value: 0 };
+      current.count += 1;
+      current.value += getPOAmount(po);
+      map.set(name, current);
+      return map;
+    }, new Map()).values()
+  )
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 5);
+
+  const maxVendorValue = Math.max(
+    ...vendorPurchaseData.map((item) => item.value),
+    1
+  );
+
   const activePurchaseOrders =
     activeList === "placed"
       ? placedPurchaseOrders
       : cancelledPurchaseOrders;
 
   // ==================================================
-  // SEARCH FILTER
+  // SEARCH AND DIRECTORY FILTERS
   // ==================================================
 
   const filteredPurchaseOrders = activePurchaseOrders.filter((po) => {
     const search = searchTerm.trim().toLowerCase();
+    const poDate = getDateKey(po.date);
+    const vendorId = getPOVendorId(po) || getPOVendorName(po);
+
+    const matchesSearch =
+      !search ||
+      po.purchaseOrderNumber?.toLowerCase().includes(search) ||
+      po.referenceNumber?.toLowerCase().includes(search) ||
+      getPOVendorName(po).toLowerCase().includes(search);
+
+    const matchesVendor =
+      vendorFilter === "all" || vendorId === vendorFilter;
+
+    const matchesStartDate = !startDate || (poDate && poDate >= startDate);
+    const matchesEndDate = !endDate || (poDate && poDate <= endDate);
 
     return (
-      po.purchaseOrderNumber?.toLowerCase().includes(search) ||
-      po.referenceNumber?.toLowerCase().includes(search)
+      matchesSearch &&
+      matchesVendor &&
+      matchesStartDate &&
+      matchesEndDate
     );
   });
+
+  const clearFilters = () => {
+    setSearchTerm("");
+    setVendorFilter("all");
+    setStartDate("");
+    setEndDate("");
+  };
+
+  // ==================================================
+  // EXPORT FILTERED PURCHASE ORDERS TO CSV / EXCEL
+  // ==================================================
+
+  const handleExportCSV = () => {
+    if (!filteredPurchaseOrders.length) return;
+
+    const rows = [
+      [
+        "Sl. No.",
+        "Purchase Order Number",
+        "Reference Number",
+        "Date",
+        "Vendor",
+        "Status",
+        "Subtotal",
+        "CGST",
+        "SGST",
+        "Total Amount",
+      ],
+      ...filteredPurchaseOrders.map((po, index) => [
+        index + 1,
+        po.purchaseOrderNumber || "",
+        po.referenceNumber || "",
+        getDateKey(po.date),
+        getPOVendorName(po),
+        po.status || "Placed",
+        Number(po.subTotal || 0).toFixed(2),
+        Number(po.cgstAmount || 0).toFixed(2),
+        Number(po.sgstAmount || 0).toFixed(2),
+        getPOAmount(po).toFixed(2),
+      ]),
+    ];
+
+    const csvContent = "\uFEFF" + rows
+      .map((row) => row.map(escapeCSV).join(","))
+      .join("\r\n");
+
+    const blob = new Blob([csvContent], {
+      type: "text/csv;charset=utf-8;",
+    });
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const listName = activeList === "placed" ? "placed" : "cancelled";
+
+    link.href = url;
+    link.download = `general-purchase-orders-${listName}-${getTodayDate()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   // ==================================================
   // VIEW PURCHASE ORDER
@@ -1221,6 +1425,187 @@ const GeneralPurchaseOrderDirectory = () => {
         </div>
       )}
 
+      {/* KPI STATISTICS */}
+      <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+              Total Purchase Orders
+            </p>
+            <FileText size={17} className="text-zinc-500" />
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-zinc-100">
+            {purchaseOrders.length.toLocaleString("en-IN")}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Placed and cancelled combined
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/[0.04] p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+              Placed Orders
+            </p>
+            <TrendingUp size={17} className="text-emerald-400" />
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-emerald-400">
+            {placedPurchaseOrders.length.toLocaleString("en-IN")}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Currently active purchase orders
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-red-500/20 bg-red-500/[0.04] p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+              Cancelled Orders
+            </p>
+            <XCircle size={17} className="text-red-400" />
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-red-400">
+            {cancelledPurchaseOrders.length.toLocaleString("en-IN")}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {cancellationRate.toFixed(1)}% cancellation rate
+          </p>
+        </div>
+
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+              Placed Order Value
+            </p>
+            <IndianRupee size={17} className="text-emerald-400" />
+          </div>
+          <p className="mt-3 text-2xl font-semibold text-zinc-100">
+            {formatCompactCurrency(totalPlacedValue)}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Excludes cancelled purchase orders
+          </p>
+        </div>
+      </section>
+
+      {/* ADDITIONAL SUMMARY */}
+      <section className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+            Average Placed PO Value
+          </p>
+          <p className="mt-2 text-lg font-semibold text-zinc-100">
+            {formatCurrency(averagePOValue)}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Based on {placedPurchaseOrders.length} placed purchase orders
+          </p>
+        </div>
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">
+            Top Vendor
+          </p>
+          <p className="mt-2 truncate text-lg font-semibold text-zinc-100">
+            {vendorPurchaseData[0]?.name || "—"}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {vendorPurchaseData[0]
+              ? `${vendorPurchaseData[0].count} placed PO(s) · ${formatCurrency(vendorPurchaseData[0].value)}`
+              : "No placed vendor orders yet"}
+          </p>
+        </div>
+      </section>
+
+      {/* PURCHASE ANALYTICS */}
+      <section className="mb-7 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 md:p-5">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-100">
+                Monthly Purchase Order Value
+              </h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                Last six months · Placed POs only
+              </p>
+            </div>
+            <CalendarDays size={17} className="text-zinc-500" />
+          </div>
+
+          <div className="flex h-44 items-end gap-3 border-b border-zinc-800 pb-2">
+            {monthlyPurchaseData.map((item) => {
+              const height = item.value
+                ? Math.max(5, (item.value / maxMonthlyValue) * 100)
+                : 2;
+
+              return (
+                <div
+                  key={item.key}
+                  className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+                  title={`${item.label}: ${formatCurrency(item.value)}`}
+                >
+                  <span className="max-w-full truncate text-[10px] text-zinc-500">
+                    {item.value ? formatCompactCurrency(item.value) : "—"}
+                  </span>
+                  <div className="flex h-full w-full items-end justify-center">
+                    <div
+                      className="w-full max-w-10 rounded-t-md bg-emerald-500/80 transition-all hover:bg-emerald-400"
+                      style={{ height: `${height}%` }}
+                    />
+                  </div>
+                  <span className="text-xs text-zinc-500">{item.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 md:p-5">
+          <div className="mb-5 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-100">
+                Vendor-wise Purchase Value
+              </h2>
+              <p className="mt-1 text-xs text-zinc-500">
+                Top five vendors · Placed POs only
+              </p>
+            </div>
+            <Building2 size={17} className="text-zinc-500" />
+          </div>
+
+          {vendorPurchaseData.length === 0 ? (
+            <div className="flex h-36 items-center justify-center text-sm text-zinc-500">
+              No vendor purchase data available.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {vendorPurchaseData.map((vendor) => (
+                <div key={vendor.name}>
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <span className="min-w-0 truncate text-xs font-medium text-zinc-300">
+                      {vendor.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-zinc-400">
+                      {formatCompactCurrency(vendor.value)}
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
+                    <div
+                      className="h-full rounded-full bg-emerald-500/80"
+                      style={{
+                        width: `${Math.max(2, (vendor.value / maxVendorValue) * 100)}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="mt-1 text-[10px] text-zinc-600">
+                    {vendor.count} placed PO(s)
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
       {/* LIST SELECTOR */}
       <div className="mb-5 flex flex-wrap items-center gap-2 border-b border-zinc-800">
         <button
@@ -1278,29 +1663,98 @@ const GeneralPurchaseOrderDirectory = () => {
         </button>
       </div>
 
-      {/* SEARCH AND COUNT */}
-      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-sm text-zinc-400">
-          {activeList === "placed" ? "Placed" : "Cancelled"} Purchase Orders:
-          <span className="ml-2 font-semibold text-zinc-100">
-            {activePurchaseOrders.length}
-          </span>
+      {/* SEARCH, FILTERS AND EXPORT */}
+      <div className="mb-5 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+        <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="text-sm text-zinc-400">
+            Showing{" "}
+            <span className="font-semibold text-zinc-100">
+              {filteredPurchaseOrders.length}
+            </span>{" "}
+            of{" "}
+            <span className="font-semibold text-zinc-100">
+              {activePurchaseOrders.length}
+            </span>{" "}
+            {activeList === "placed" ? "Placed" : "Cancelled"} Purchase Orders
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={!filteredPurchaseOrders.length}
+            className="inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Download size={15} />
+            Export Excel / CSV
+          </button>
         </div>
 
-        <div className="relative w-full sm:w-80">
-          <Search
-            size={17}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
-          />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="relative">
+            <Search
+              size={16}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+            />
+            <input
+              type="text"
+              placeholder="Search PO, reference, vendor..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 py-2.5 pl-9 pr-3 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
+            />
+          </div>
 
-          <input
-            type="text"
-            placeholder="Search PO number or reference..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-900 py-2.5 pl-10 pr-4 text-sm text-zinc-100 outline-none placeholder:text-zinc-500 focus:border-emerald-500"
-          />
+          <select
+            value={vendorFilter}
+            onChange={(e) => setVendorFilter(e.target.value)}
+            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 text-sm text-zinc-200 outline-none focus:border-emerald-500"
+          >
+            <option value="all">All Vendors</option>
+            {vendorOptions.map((vendor) => (
+              <option key={vendor.id} value={vendor.id}>
+                {vendor.name}
+              </option>
+            ))}
+          </select>
+
+          <div>
+            <label className="mb-1 block text-[10px] uppercase tracking-wide text-zinc-500">
+              From Date
+            </label>
+            <input
+              type="date"
+              value={startDate}
+              max={endDate || undefined}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-emerald-500"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[10px] uppercase tracking-wide text-zinc-500">
+              To Date
+            </label>
+            <input
+              type="date"
+              value={endDate}
+              min={startDate || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-200 outline-none focus:border-emerald-500"
+            />
+          </div>
         </div>
+
+        {(searchTerm || vendorFilter !== "all" || startDate || endDate) && (
+          <div className="mt-3 flex justify-end">
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-xs font-medium text-zinc-400 transition hover:text-emerald-400"
+            >
+              Clear all filters
+            </button>
+          </div>
+        )}
       </div>
 
       {/* TABLE */}
@@ -1461,14 +1915,6 @@ const GeneralPurchaseOrderDirectory = () => {
           </div>
         )}
       </div>
-
-      {!loading && filteredPurchaseOrders.length > 0 && (
-        <div className="mt-4 text-right text-xs text-zinc-500">
-          Showing {filteredPurchaseOrders.length} of{" "}
-          {activePurchaseOrders.length}{" "}
-          {activeList === "placed" ? "Placed" : "Cancelled"} Purchase Orders
-        </div>
-      )}
 
       {/* CREATE MODAL */}
       {showCreateModal && (
