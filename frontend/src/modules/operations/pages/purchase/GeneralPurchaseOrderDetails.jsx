@@ -242,169 +242,125 @@ const GeneralPurchaseOrderDetails = () => {
             setDownloadingPdf(true);
 
             const po = purchaseOrder;
+            const work = po.workDetails || {};
+            const vendor = po.vendorDetails || {};
+            const shipping = po.shippingDetails || {};
+            const items = po.lineItems || [];
 
             const doc = new jsPDF({
                 orientation: "portrait",
                 unit: "mm",
                 format: "a4",
+                compress: true,
             });
 
             const pageWidth = doc.internal.pageSize.getWidth();
             const pageHeight = doc.internal.pageSize.getHeight();
-
-            const margin = 14;
+            const margin = 8;
             const contentWidth = pageWidth - margin * 2;
 
-            const work = po.workDetails || {};
-            const vendor = po.vendorDetails || {};
-            const shipping = po.shippingDetails || {};
+            const textOrDash = (value) => {
+                if (value === null || value === undefined || value === "") return "—";
+                return String(value);
+            };
 
-            // --------------------------------------------------
-            // HEADER
-            // --------------------------------------------------
+            const fitText = (value, maxWidth, fontSize = 7) => {
+                let text = textOrDash(value).replace(/\s+/g, " ");
+                doc.setFontSize(fontSize);
 
-            doc.setFillColor(20, 30, 27);
-            doc.rect(0, 0, pageWidth, 36, "F");
+                if (doc.getTextWidth(text) <= maxWidth) return text;
 
-            doc.setTextColor(255, 255, 255);
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(19);
-
-            doc.text("VIKRAM ENGINEERING", margin, 15);
-
-            doc.setFont("helvetica", "normal");
-            doc.setFontSize(9);
-            doc.setTextColor(190, 220, 205);
-
-            doc.text("PURCHASE ORDER", margin, 23);
-
-            doc.setFontSize(8);
-            doc.text(
-                "Commercial Purchase Order Document",
-                margin,
-                29
-            );
-
-            // Status badge
-            const statusText = po.status || "Placed";
-
-            doc.setFont("helvetica", "bold");
-            doc.setFontSize(9);
-
-            const statusWidth = doc.getTextWidth(statusText) + 12;
-
-            doc.setFillColor(
-                statusText === "Cancel" ? 150 : 22,
-                statusText === "Cancel" ? 45 : 120,
-                statusText === "Cancel" ? 45 : 75
-            );
-
-            doc.roundedRect(
-                pageWidth - margin - statusWidth,
-                11,
-                statusWidth,
-                9,
-                2,
-                2,
-                "F"
-            );
-
-            doc.setTextColor(255, 255, 255);
-            doc.text(
-                statusText,
-                pageWidth - margin - statusWidth + 6,
-                17
-            );
-
-            // --------------------------------------------------
-            // KEY-VALUE SECTION HELPER
-            // --------------------------------------------------
-
-            const drawKeyValueSection = (
-                title,
-                entries,
-                startY,
-                columns = 2
-            ) => {
-                let y = startY;
-
-                doc.setFillColor(235, 242, 238);
-                doc.rect(margin, y, contentWidth, 8, "F");
-
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(9);
-                doc.setTextColor(25, 75, 55);
-
-                doc.text(title.toUpperCase(), margin + 3, y + 5.5);
-
-                y += 13;
-
-                const colWidth = contentWidth / columns;
-                const rowCount = Math.ceil(entries.length / columns);
-
-                doc.setFontSize(8.5);
-
-                for (let row = 0; row < rowCount; row++) {
-                    for (let col = 0; col < columns; col++) {
-                        const index = row * columns + col;
-                        const entry = entries[index];
-
-                        if (!entry) continue;
-
-                        const x = margin + col * colWidth;
-                        const cellY = y + row * 13;
-
-                        doc.setFont("helvetica", "normal");
-                        doc.setTextColor(115, 115, 115);
-
-                        doc.text(String(entry[0]), x + 2, cellY);
-
-                        doc.setFont("helvetica", "bold");
-                        doc.setTextColor(35, 35, 35);
-
-                        const value = String(entry[1] || "—");
-
-                        const wrapped = doc.splitTextToSize(
-                            value,
-                            colWidth - 5
-                        );
-
-                        doc.text(wrapped, x + 2, cellY + 5);
-                    }
+                while (text.length > 1 && doc.getTextWidth(`${text}…`) > maxWidth) {
+                    text = text.slice(0, -1);
                 }
 
-                y += rowCount * 13 + 5;
+                return `${text}…`;
+            };
 
-                doc.setDrawColor(220, 225, 222);
-                doc.line(margin, y, pageWidth - margin, y);
-
-                return y + 6;
+            const sectionBar = (title, x, y, width) => {
+                doc.setFillColor(235, 242, 238);
+                doc.rect(x, y, width, 5.5, "F");
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(7.2);
+                doc.setTextColor(30, 85, 60);
+                doc.text(title.toUpperCase(), x + 2, y + 3.8);
             };
 
             // --------------------------------------------------
-            // PURCHASE ORDER INFORMATION
+            // HEADER: COMPANY NAME LEFT, PO DETAILS RIGHT
             // --------------------------------------------------
 
-            let y = 44;
+            doc.setTextColor(25, 65, 48);
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(16);
+            doc.text("VIKRAM ENGINEERING", margin, 14);
 
-            y = drawKeyValueSection(
-                "Purchase Order Information",
-                [
-                    ["PO Number", po.purchaseOrderNumber],
-                    ["Date", formatDate(po.date)],
-                    ["Reference Number", po.referenceNumber],
-                    ["Status", statusText],
-                ],
-                y,
-                2
-            );
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7);
+            doc.setTextColor(105, 105, 105);
+            doc.text("PURCHASE ORDER", margin, 19);
+
+            const metaX = 112;
+            const metaValueX = pageWidth - margin;
+            const metaRows = [
+                ["PO NUMBER", po.purchaseOrderNumber],
+                ["REFERENCE NUMBER", po.referenceNumber],
+                ["DATE", formatDate(po.date)],
+            ];
+
+            metaRows.forEach(([label, value], index) => {
+                const rowY = 9 + index * 5.2;
+                doc.setFont("helvetica", "normal");
+                doc.setFontSize(6.2);
+                doc.setTextColor(115, 115, 115);
+                doc.text(label, metaX, rowY);
+
+                doc.setFont("helvetica", "bold");
+                doc.setFontSize(7);
+                doc.setTextColor(35, 35, 35);
+                doc.text(fitText(value, 47, 7), metaValueX, rowY, { align: "right" });
+            });
+
+            doc.setDrawColor(30, 91, 65);
+            doc.setLineWidth(0.55);
+            doc.line(margin, 24, pageWidth - margin, 24);
 
             // --------------------------------------------------
-            // WORK DETAILS
+            // WORK DETAILS: COMPACT THREE-COLUMN GRID
             // --------------------------------------------------
 
-            y = drawKeyValueSection(
-                "Work Details",
+            let y = 27;
+            sectionBar("Work Details", margin, y, contentWidth);
+            y += 8;
+
+            const drawGridFields = (entries, x, startY, width, columns, rowHeight = 8) => {
+                const colWidth = width / columns;
+
+                entries.forEach(([label, value], index) => {
+                    const row = Math.floor(index / columns);
+                    const col = index % columns;
+                    const cellX = x + col * colWidth;
+                    const cellY = startY + row * rowHeight;
+
+                    doc.setFont("helvetica", "normal");
+                    doc.setFontSize(5.8);
+                    doc.setTextColor(115, 115, 115);
+                    doc.text(String(label).toUpperCase(), cellX + 1, cellY);
+
+                    doc.setFont("helvetica", "bold");
+                    doc.setFontSize(6.7);
+                    doc.setTextColor(40, 40, 40);
+                    doc.text(
+                        fitText(value, colWidth - 3, 6.7),
+                        cellX + 1,
+                        cellY + 3.8
+                    );
+                });
+
+                return startY + Math.ceil(entries.length / columns) * rowHeight;
+            };
+
+            y = drawGridFields(
                 [
                     ["Address", work.address],
                     ["Contact Number", work.contactNumber],
@@ -412,86 +368,101 @@ const GeneralPurchaseOrderDetails = () => {
                     ["Email", work.email],
                     ["MSME Number", work.msmeNumber],
                 ],
+                margin,
                 y,
-                2
+                contentWidth,
+                3,
+                8
             );
 
             // --------------------------------------------------
-            // VENDOR DETAILS
+            // VENDOR DETAILS AND SHIP TO: TWO SIDE-BY-SIDE COLUMNS
             // --------------------------------------------------
 
-            y = drawKeyValueSection(
-                "Vendor Details",
+            y += 1;
+            const gap = 5;
+            const panelWidth = (contentWidth - gap) / 2;
+            const leftX = margin;
+            const rightX = margin + panelWidth + gap;
+
+            sectionBar("Vendor Details", leftX, y, panelWidth);
+            sectionBar("Ship To", rightX, y, panelWidth);
+
+            const panelY = y + 8;
+            const vendorEndY = drawGridFields(
                 [
                     ["Vendor Name", vendor.name],
-                    ["Address", vendor.address],
                     ["GSTIN", vendor.gstin],
+                    ["Address", vendor.address],
                     ["Email", vendor.email],
-                    ["Phone Number", vendor.phoneNumber],
+                    ["Phone", vendor.phoneNumber],
                 ],
-                y,
-                2
+                leftX,
+                panelY,
+                panelWidth,
+                2,
+                8
             );
 
-            // --------------------------------------------------
-            // SHIPPING DETAILS
-            // --------------------------------------------------
-
-            y = drawKeyValueSection(
-                "Shipping Details",
+            const shippingEndY = drawGridFields(
                 [
                     ["Name", shipping.name],
-                    ["Address", shipping.address],
                     ["State", shipping.state],
+                    ["Address", shipping.address],
                     ["State Code", shipping.stateCode],
                     ["GSTIN", shipping.gstin],
                     ["Email", shipping.email],
-                    ["Phone Number", shipping.phoneNumber],
+                    ["Phone", shipping.phoneNumber],
                 ],
-                y,
-                2
+                rightX,
+                panelY,
+                panelWidth,
+                2,
+                8
             );
 
-            // --------------------------------------------------
-            // LINE ITEMS TABLE
-            // --------------------------------------------------
+            y = Math.max(vendorEndY, shippingEndY) + 1.5;
 
-            if (y > pageHeight - 65) {
-                doc.addPage();
-                y = 18;
-            }
+            doc.setDrawColor(220, 225, 222);
+            doc.setLineWidth(0.2);
+            doc.line(margin, y, pageWidth - margin, y);
+            y += 2;
 
-            doc.setFillColor(235, 242, 238);
-            doc.rect(margin, y, contentWidth, 8, "F");
+            // --------------------------------------------------
+            // LINE ITEMS: SMALL TYPE AND TIGHT CELL SPACING
+            // --------------------------------------------------
 
             doc.setFont("helvetica", "bold");
-            doc.setFontSize(9);
-            doc.setTextColor(25, 75, 55);
+            doc.setFontSize(7.2);
+            doc.setTextColor(30, 85, 60);
+            doc.text("LINE ITEMS", margin, y + 3.5);
+            y += 5;
 
-            doc.text("ORDERED LINE ITEMS", margin + 3, y + 5.5);
-
-            y += 11;
-
-            const items = po.lineItems || [];
+            const itemCount = items.length;
+            const availableTableHeight = Math.max(18, pageHeight - y - 31);
+            const targetRowHeight = itemCount
+                ? Math.max(1.8, Math.min(3.2, availableTableHeight / (itemCount + 1)))
+                : 3.2;
+            const tableFontSize = Math.max(3.5, Math.min(6.3, targetRowHeight * 1.9));
+            const cellPadding = Math.max(0.35, Math.min(1.1, targetRowHeight * 0.25));
 
             autoTable(doc, {
                 startY: y,
                 margin: {
                     left: margin,
                     right: margin,
+                    bottom: 31,
                 },
-                head: [
-                    [
-                        "Sl.",
-                        "Item Code",
-                        "Description",
-                        "HSN",
-                        "UOM",
-                        "Qty",
-                        "Rate",
-                        "Amount",
-                    ],
-                ],
+                head: [[
+                    "Sl.",
+                    "Item Code",
+                    "Description",
+                    "HSN",
+                    "UOM",
+                    "Qty",
+                    "Rate",
+                    "Amount",
+                ]],
                 body: items.map((item, index) => [
                     index + 1,
                     item.itemCode || "—",
@@ -503,196 +474,98 @@ const GeneralPurchaseOrderDetails = () => {
                     formatCurrency(item.amount),
                 ]),
                 theme: "grid",
+                pageBreak: "auto",
+                rowPageBreak: "avoid",
+                showHead: "everyPage",
                 styles: {
                     font: "helvetica",
-                    fontSize: 7.5,
-                    cellPadding: 2.5,
+                    fontSize: tableFontSize,
+                    cellPadding,
+                    minCellHeight: targetRowHeight,
+                    overflow: "ellipsize",
                     textColor: [45, 45, 45],
                     lineColor: [215, 220, 217],
-                    lineWidth: 0.15,
+                    lineWidth: 0.12,
                     valign: "middle",
                 },
                 headStyles: {
                     fillColor: [30, 91, 65],
                     textColor: [255, 255, 255],
                     fontStyle: "bold",
+                    fontSize: Math.max(4.5, tableFontSize - 0.2),
+                    cellPadding: Math.max(0.5, cellPadding),
                     halign: "center",
                 },
                 columnStyles: {
-                    0: { cellWidth: 8, halign: "center" },
-                    1: { cellWidth: 19 },
+                    0: { cellWidth: 7, halign: "center" },
+                    1: { cellWidth: 22 },
                     2: { cellWidth: "auto" },
                     3: { cellWidth: 15 },
                     4: { cellWidth: 12 },
-                    5: { cellWidth: 12, halign: "right" },
-                    6: { cellWidth: 23, halign: "right" },
-                    7: { cellWidth: 24, halign: "right" },
-                },
-            });
-
-            y = doc.lastAutoTable.finalY + 8;
-
-            // --------------------------------------------------
-            // TAX AND TOTAL SUMMARY
-            // --------------------------------------------------
-
-            const summaryRows = [
-                ["Sub Total", formatCurrency(po.subTotal)],
-                [
-                    `CGST (${Number(po.cgstPercentage || 0)}%)`,
-                    formatCurrency(po.cgstAmount),
-                ],
-                [
-                    `SGST (${Number(po.sgstPercentage || 0)}%)`,
-                    formatCurrency(po.sgstAmount),
-                ],
-            ];
-
-            const summaryHeight = 31;
-
-            if (y + summaryHeight > pageHeight - 25) {
-                doc.addPage();
-                y = 18;
-            }
-
-            const summaryWidth = 82;
-            const summaryX = pageWidth - margin - summaryWidth;
-
-            autoTable(doc, {
-                startY: y,
-                margin: {
-                    left: summaryX,
-                    right: margin,
-                },
-                body: summaryRows,
-                theme: "plain",
-                styles: {
-                    font: "helvetica",
-                    fontSize: 9,
-                    cellPadding: 2,
-                    textColor: [55, 55, 55],
-                },
-                columnStyles: {
-                    0: { cellWidth: 48 },
-                    1: {
-                        cellWidth: 34,
-                        halign: "right",
-                        fontStyle: "bold",
-                    },
+                    5: { cellWidth: 13, halign: "right" },
+                    6: { cellWidth: 25, halign: "right" },
+                    7: { cellWidth: 27, halign: "right" },
                 },
             });
 
             y = doc.lastAutoTable.finalY + 2;
 
+            // --------------------------------------------------
+            // GST AND TOTAL SUMMARY: COMPACT, RIGHT ALIGNED
+            // --------------------------------------------------
+
+            const summaryWidth = 78;
+            const summaryX = pageWidth - margin - summaryWidth;
+            const summaryRows = [
+                ["Sub Total", formatCurrency(po.subTotal)],
+                [`CGST (${Number(po.cgstPercentage || 0)}%)`, formatCurrency(po.cgstAmount)],
+                [`SGST (${Number(po.sgstPercentage || 0)}%)`, formatCurrency(po.sgstAmount)],
+            ];
+
+            autoTable(doc, {
+                startY: y,
+                margin: { left: summaryX, right: margin, bottom: 8 },
+                body: summaryRows,
+                theme: "plain",
+                styles: {
+                    font: "helvetica",
+                    fontSize: 7,
+                    cellPadding: 1,
+                    textColor: [55, 55, 55],
+                },
+                columnStyles: {
+                    0: { cellWidth: 45 },
+                    1: { cellWidth: 33, halign: "right", fontStyle: "bold" },
+                },
+            });
+
+            y = doc.lastAutoTable.finalY + 1;
+
             doc.setFillColor(30, 91, 65);
-            doc.roundedRect(
-                summaryX,
-                y,
-                summaryWidth,
-                12,
-                1.5,
-                1.5,
-                "F"
-            );
-
+            doc.roundedRect(summaryX, y, summaryWidth, 9, 1, 1, "F");
             doc.setFont("helvetica", "bold");
-            doc.setFontSize(9);
+            doc.setFontSize(8);
             doc.setTextColor(255, 255, 255);
-
-            doc.text("GRAND TOTAL", summaryX + 4, y + 7.5);
-
-            doc.setFontSize(10);
-
-            doc.text(
-                formatCurrency(po.totalAmount),
-                pageWidth - margin - 4,
-                y + 7.5,
-                { align: "right" }
-            );
-
-            y += 19;
+            doc.text("GRAND TOTAL", summaryX + 3, y + 5.8);
+            doc.text(formatCurrency(po.totalAmount), pageWidth - margin - 3, y + 5.8, {
+                align: "right",
+            });
 
             // --------------------------------------------------
-            // TERMS AND CONDITIONS
-            // --------------------------------------------------
-
-            if (po.termsAndConditions) {
-                if (y > pageHeight - 45) {
-                    doc.addPage();
-                    y = 18;
-                }
-
-                doc.setFillColor(235, 242, 238);
-                doc.rect(margin, y, contentWidth, 8, "F");
-
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(9);
-                doc.setTextColor(25, 75, 55);
-
-                doc.text("TERMS AND CONDITIONS", margin + 3, y + 5.5);
-
-                y += 13;
-
-                doc.setFont("helvetica", "normal");
-                doc.setFontSize(8.5);
-                doc.setTextColor(55, 55, 55);
-
-                const terms = doc.splitTextToSize(
-                    po.termsAndConditions,
-                    contentWidth - 4
-                );
-
-                doc.text(terms, margin + 2, y);
-
-                y += terms.length * 4 + 8;
-            }
-
-            // --------------------------------------------------
-            // FOOTER ON ALL PAGES
+            // KEEP A SINGLE PAGE FOR NORMAL PURCHASE ORDERS
             // --------------------------------------------------
 
             const pageCount = doc.internal.getNumberOfPages();
-
-            for (let page = 1; page <= pageCount; page++) {
-                doc.setPage(page);
-
-                doc.setDrawColor(205, 215, 209);
-                doc.line(
-                    margin,
-                    pageHeight - 15,
-                    pageWidth - margin,
-                    pageHeight - 15
-                );
-
-                doc.setFont("helvetica", "normal");
-                doc.setFontSize(7.5);
-                doc.setTextColor(120, 120, 120);
-
-                doc.text(
-                    "Vikram Engineering | Purchase Order",
-                    margin,
-                    pageHeight - 9
-                );
-
-                doc.text(
-                    `Page ${page} of ${pageCount}`,
-                    pageWidth - margin,
-                    pageHeight - 9,
-                    { align: "right" }
+            if (pageCount > 1) {
+                console.warn(
+                    `This Purchase Order contains ${items.length} line items and exceeds the available space for a single A4 page.`
                 );
             }
 
-            // --------------------------------------------------
-            // SAVE PDF
-            // --------------------------------------------------
-
-            const fileName = `${po.purchaseOrderNumber || "Purchase-Order"
-                }.pdf`;
-
+            const fileName = `${po.purchaseOrderNumber || "Purchase-Order"}.pdf`;
             doc.save(fileName);
         } catch (err) {
             console.error("PDF generation failed:", err);
-
             alert("Unable to generate the purchase order PDF.");
         } finally {
             setDownloadingPdf(false);
