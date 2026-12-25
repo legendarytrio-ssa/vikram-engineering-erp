@@ -7,16 +7,66 @@ import LineItem from "../models/LineItem.js";
 
 export const createLineItem = async (req, res) => {
   try {
-    const { name, price, specifications = [] } = req.body;
+    const {
+      itemCode,
+      name,
+      description = "",
+      hsnCode = "",
+      uom = "",
+      quantity = 0,
+      price,
+      specifications = [],
+    } = req.body;
 
-    // Validate required fields
-    if (!name || !name.trim()) {
+    // Validate item code
+    if (
+      typeof itemCode !== "string" ||
+      !itemCode.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Item code is required.",
+      });
+    }
+
+    // Validate name
+    if (typeof name !== "string" || !name.trim()) {
       return res.status(400).json({
         success: false,
         message: "Line item name is required.",
       });
     }
 
+    // Validate optional string fields
+    const optionalStringFields = {
+      description,
+      hsnCode,
+      uom,
+    };
+
+    for (const [field, value] of Object.entries(optionalStringFields)) {
+      if (typeof value !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: `${field} must be a string.`,
+        });
+      }
+    }
+
+    // Validate quantity
+    if (
+      quantity === null ||
+      quantity === "" ||
+      !Number.isFinite(Number(quantity)) ||
+      Number(quantity) < 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid non-negative quantity is required.",
+      });
+    }
+
+    // Validate price
     if (
       price === undefined ||
       price === null ||
@@ -41,6 +91,7 @@ export const createLineItem = async (req, res) => {
     for (const specification of specifications) {
       if (
         !specification.key ||
+        typeof specification.key !== "string" ||
         !specification.key.trim() ||
         specification.value === undefined ||
         specification.value === null ||
@@ -55,8 +106,16 @@ export const createLineItem = async (req, res) => {
 
     // Create line item
     const lineItem = await LineItem.create({
+      itemCode: itemCode.trim(),
       name: name.trim(),
+
+      description: description.trim(),
+      hsnCode: hsnCode.trim(),
+      uom: uom.trim(),
+
+      quantity: Number(quantity),
       price: Number(price),
+
       specifications: specifications.map((specification) => ({
         key: specification.key.trim(),
         value: String(specification.value).trim(),
@@ -70,6 +129,14 @@ export const createLineItem = async (req, res) => {
     });
   } catch (error) {
     console.error("Create Line Item Error:", error);
+
+    // Handle duplicate item code
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "This item code already exists.",
+      });
+    }
 
     return res.status(500).json({
       success: false,
@@ -85,7 +152,9 @@ export const createLineItem = async (req, res) => {
 export const getAllLineItems = async (req, res) => {
   try {
     const lineItems = await LineItem.find()
-      .select("name price specifications")
+      .select(
+        "itemCode name description hsnCode uom quantity price specifications"
+      )
       .sort({ name: 1 });
 
     return res.status(200).json({
@@ -104,8 +173,7 @@ export const getAllLineItems = async (req, res) => {
   }
 };
 
-
- // ==================================================
+// ==================================================
 // GET INDIVIDUAL LINE ITEM DETAILS
 // ==================================================
 
@@ -137,15 +205,24 @@ export const getLineItemDetails = async (req, res) => {
   }
 };
 
-
- // ==================================================
+// ==================================================
 // UPDATE LINE ITEM
 // ==================================================
 
 export const updateLineItem = async (req, res) => {
   try {
     const { lineItemId } = req.params;
-    const { name, price, specifications } = req.body;
+
+    const {
+      itemCode,
+      name,
+      description,
+      hsnCode,
+      uom,
+      quantity,
+      price,
+      specifications,
+    } = req.body;
 
     // Find existing line item
     const lineItem = await LineItem.findById(lineItemId);
@@ -157,7 +234,22 @@ export const updateLineItem = async (req, res) => {
       });
     }
 
-    // Validate name if provided
+    // Validate and update item code
+    if (itemCode !== undefined) {
+      if (
+        typeof itemCode !== "string" ||
+        !itemCode.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Item code cannot be empty.",
+        });
+      }
+
+      lineItem.itemCode = itemCode.trim();
+    }
+
+    // Validate and update name
     if (name !== undefined) {
       if (typeof name !== "string" || !name.trim()) {
         return res.status(400).json({
@@ -169,7 +261,44 @@ export const updateLineItem = async (req, res) => {
       lineItem.name = name.trim();
     }
 
-    // Validate price if provided
+    // Validate and update optional string fields
+    const optionalStringFields = {
+      description,
+      hsnCode,
+      uom,
+    };
+
+    for (const [field, value] of Object.entries(optionalStringFields)) {
+      if (value !== undefined) {
+        if (typeof value !== "string") {
+          return res.status(400).json({
+            success: false,
+            message: `${field} must be a string.`,
+          });
+        }
+
+        lineItem[field] = value.trim();
+      }
+    }
+
+    // Validate and update quantity
+    if (quantity !== undefined) {
+      if (
+        quantity === null ||
+        quantity === "" ||
+        !Number.isFinite(Number(quantity)) ||
+        Number(quantity) < 0
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "A valid non-negative quantity is required.",
+        });
+      }
+
+      lineItem.quantity = Number(quantity);
+    }
+
+    // Validate and update price
     if (price !== undefined) {
       if (
         price === null ||
@@ -186,7 +315,7 @@ export const updateLineItem = async (req, res) => {
       lineItem.price = Number(price);
     }
 
-    // Validate and update specifications if provided
+    // Validate and update specifications
     if (specifications !== undefined) {
       if (!Array.isArray(specifications)) {
         return res.status(400).json({
@@ -227,6 +356,14 @@ export const updateLineItem = async (req, res) => {
   } catch (error) {
     console.error("Update Line Item Error:", error);
 
+    // Handle duplicate item code
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "This item code already exists.",
+      });
+    }
+
     return res.status(500).json({
       success: false,
       message: "Unable to update line item.",
@@ -234,8 +371,7 @@ export const updateLineItem = async (req, res) => {
   }
 };
 
-
- // ==================================================
+// ==================================================
 // DELETE LINE ITEM
 // ==================================================
 
@@ -266,4 +402,3 @@ export const deleteLineItem = async (req, res) => {
     });
   }
 };
-

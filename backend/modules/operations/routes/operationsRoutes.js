@@ -25,16 +25,24 @@ import {
 
   // Other document controllers
   uploadPurchaseDocument,
-  getSalesDocumentUrl
+  getSalesDocumentUrl,
 } from "../controllers/operationsController.js";
 
-import { createVendor ,getAllVendors,getVendorDetails } from "../controllers/vendorController.js";
+import {
+  createVendor,
+  getAllVendors,
+  getVendorDetails,
+  updateVendorTotalOrderBooked,
+  updateVendorDetails,
+} from "../controllers/vendorController.js";
 
-import { createLineItem 
-  , getAllLineItems 
-  ,getLineItemDetails 
-  , updateLineItem
-,deleteLineItem } from "../controllers/lineitemController.js";
+import {
+  createLineItem,
+  getAllLineItems,
+  getLineItemDetails,
+  updateLineItem,
+  deleteLineItem,
+} from "../controllers/lineitemController.js";
 
 import {
   getVendorMasterLedger,
@@ -43,7 +51,15 @@ import {
   deleteVendorLedgerEntry,
 } from "../controllers/masterLedgerController.js";
 
+import createGeneralPurchaseBillRoutes from "./generalPurchaseBillRoutes.js";
+import createGeneralPurchaseOrderRoutes from "./generalPurchaseOrderRoutes.js";
+import projectPurchaseRoutes from "./projectPurchaseRoutes.js";
+
 const router = express.Router();
+
+// ==================================================
+// MULTER CONFIGURATION
+// ==================================================
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -52,110 +68,96 @@ const upload = multer({
   },
 });
 
-// --------------------------------------------------
+// ==================================================
 // PROJECT ROUTES
-// --------------------------------------------------
+// ==================================================
 
 router.get("/projects", getOperationsProjects);
 
 router.get("/projects/:id", getProjectVault);
 
-// --------------------------------------------------
+// ==================================================
 // PURCHASE ORDER ROUTES
-// --------------------------------------------------
+// ==================================================
 
-// Create Purchase Order
 router.post(
   "/projects/:id/purchase-orders",
   upload.array("documents"),
   submitPurchaseOrder
 );
 
-// Get Purchase Order
 router.get(
   "/projects/:id/purchase-orders/:poId",
   getPurchaseOrder
 );
 
-// Update Purchase Order
 router.put(
   "/projects/:id/purchase-orders/:poId",
   upload.array("documents"),
   editPurchaseOrder
 );
 
-// Delete individual Purchase Order document
 router.delete(
   "/projects/:id/purchase-orders/:poId/documents/:documentId",
   deletePurchaseOrderDocument
 );
 
-// Delete entire Purchase Order
 router.delete(
   "/projects/:id/purchase-orders/:poId",
   removePurchaseOrder
 );
 
-// Get Purchase Order document
 router.get(
   "/projects/:id/purchase-orders/:poId/documents/:documentId",
   getPurchaseOrderDocument
 );
 
-// --------------------------------------------------
+// ==================================================
 // QC REPORT ROUTES
-// --------------------------------------------------
+// ==================================================
 
-// Create QC Report
 router.post(
   "/projects/:id/qc-reports",
   upload.array("documents"),
-  submitQCReport
+  uploadQCDocument
 );
 
-// Get individual QC Report
 router.get(
   "/projects/:id/qc-reports/:reportId",
   getQCReport
 );
 
-// Update QC Report
 router.put(
   "/projects/:id/qc-reports/:reportId",
   upload.array("documents"),
   editQCReport
 );
 
-// Delete individual QC Report document
 router.delete(
   "/projects/:id/qc-reports/:reportId/documents/:documentId",
   deleteQCReportDocument
 );
 
-// Delete entire QC Report
 router.delete(
   "/projects/:id/qc-reports/:reportId",
   removeQCReport
 );
 
-// Get QC Report document
 router.get(
   "/projects/:id/qc-reports/:reportId/documents/:documentId",
   getQCReportDocument
 );
 
-// --------------------------------------------------
+// ==================================================
 // OTHER DOCUMENT ROUTES
-// --------------------------------------------------
+// ==================================================
 
-// Upload independent QC documents
 router.post(
   "/projects/:id/documents/qc",
   upload.array("documents"),
   uploadQCDocument
 );
 
-// Upload independent Purchase documents
 router.post(
   "/projects/:id/documents/purchase",
   upload.array("documents"),
@@ -167,25 +169,26 @@ router.get(
   getSalesDocumentUrl
 );
 
-// --------------------------------------------------
-// FINANCE ROUTES (currently disabled)
-// --------------------------------------------------
-
-// router.put(
-//   "/projects/:id/purchase-orders/:poId/send-to-finance",
-//   sendPurchaseOrderToFinance
-// );
-
-// --------------------------------------------------
+// ==================================================
 // VENDOR ROUTES
-// --------------------------------------------------
+// ==================================================
 
 router.post("/vendors", createVendor);
+
 router.get("/vendors", getAllVendors);
 
-// --------------------------------------------------
+router.get("/vendors/:vendorId", getVendorDetails);
+
+router.put("/vendors/:vendorId", updateVendorDetails);
+
+router.patch(
+  "/vendors/:vendorId/total-order-booked",
+  updateVendorTotalOrderBooked
+);
+
+// ==================================================
 // VENDOR MASTER LEDGER ROUTES
-// --------------------------------------------------
+// ==================================================
 
 router.get(
   "/vendors/:vendorId/master-ledger",
@@ -207,17 +210,44 @@ router.delete(
   deleteVendorLedgerEntry
 );
 
-router.get("/vendors/:vendorId", getVendorDetails);
-
-
-
-
+// ==================================================
 // LINE ITEM ROUTES
+// ==================================================
+
 router.post("/line-items", createLineItem);
+
 router.get("/line-items", getAllLineItems);
+
 router.get("/line-items/:lineItemId", getLineItemDetails);
+
 router.put("/line-items/:lineItemId", updateLineItem);
+
 router.delete("/line-items/:lineItemId", deleteLineItem);
 
+// ==================================================
+// GENERAL PURCHASE BILL ROUTES
+// ==================================================
+
+router.use(
+  "/general-purchase-bills",
+  createGeneralPurchaseBillRoutes(upload)
+);
+
+
+// ==================================================
+// GENERAL PURCHASE ORDER ROUTES
+// ==================================================
+
+router.use(
+  "/general-purchase-orders",
+  createGeneralPurchaseOrderRoutes(upload)
+);
+
+
+// ==================================================
+// PROJECT PURCHASE ORDER ROUTES
+// ==================================================
+
+router.use("/project-purchase", projectPurchaseRoutes);
 
 export default router;

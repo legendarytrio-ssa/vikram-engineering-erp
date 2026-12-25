@@ -17,6 +17,25 @@ export const fetchAllVendors = async () => {
   return response.data.data || [];
 };
 
+// ================================================
+// CREATE VENDOR
+// ================================================
+
+export const createVendor = async (vendorData) => {
+  const response = await operationsApi.post(
+    "/vendors",
+    vendorData
+  );
+
+  if (!response.data.success) {
+    throw new Error(
+      response.data.message || "Unable to create vendor."
+    );
+  }
+
+  return response.data.data;
+};
+
 // ==================================================
 // FETCH VENDOR MASTER LEDGER
 // ==================================================
@@ -105,6 +124,47 @@ export const fetchVendorDetails = async (vendorId) => {
   if (!response.data.success) {
     throw new Error(
       response.data.message || "Unable to fetch vendor details."
+    );
+  }
+
+  return response.data.data;
+};
+
+// ==================================================
+// UPDATE TOTAL ORDER BOOKED
+// ==================================================
+
+export const updateVendorTotalOrderBooked = async (
+  vendorId,
+  totalOrderBooked
+) => {
+  const response = await operationsApi.patch(
+    `/vendors/${vendorId}/total-order-booked`,
+    { totalOrderBooked }
+  );
+
+  if (!response.data.success) {
+    throw new Error(
+      response.data.message || "Unable to update total order booked."
+    );
+  }
+
+  return response.data.data;
+};
+
+// ==================================================
+// UPDATE VENDOR DETAILS
+// ==================================================
+
+export const updateVendorDetails = async (vendorId, vendorData) => {
+  const response = await operationsApi.put(
+    `/vendors/${vendorId}`,
+    vendorData
+  );
+
+  if (!response.data.success) {
+    throw new Error(
+      response.data.message || "Unable to update vendor details."
     );
   }
 
