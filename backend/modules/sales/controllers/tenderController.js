@@ -2,13 +2,15 @@ import mongoose from "mongoose";
 import Tender from "../models/Tender.js";
 import Client from "../models/Client.js";
 import Project from "../../../models/Project.js";
+import LineItem from "../../operations/models/LineItem.js";
 import { uploadFilesToTigris, deleteFileFromTigris, getDownloadUrl, getViewUrl } from "../../../utils/tigrisHelper.js";
 
 export const getTenders = async (req, res) => {
   try {
     const tenders = await Tender.find()
       .sort({ createdAt: -1 })
-      .populate("client");
+      .populate("client")
+      .populate("lineItems");
 
     return res.status(200).json(tenders);
   } catch (error) {
@@ -37,6 +39,12 @@ export const updateTenderDetails = async (req, res) => {
       }
       updates.description = req.body.description.trim();
     }
+    if (Object.hasOwn(req.body, "clientEnquiryNo")) {
+      if (typeof req.body.clientEnquiryNo !== "string" || !req.body.clientEnquiryNo.trim()) {
+        return res.status(400).json({ error: "Client Enquiry No is required." });
+      }
+      updates.clientEnquiryNo = req.body.clientEnquiryNo.trim();
+    }
     if (Object.hasOwn(req.body, "others")) {
       if (!req.body.others || typeof req.body.others !== "object" || Array.isArray(req.body.others)) {
         return res.status(400).json({ error: "Other tender details must be an object." });
@@ -57,6 +65,7 @@ export const updateTenderDetails = async (req, res) => {
       const projectUpdates = {};
       if (Object.hasOwn(updates, "title")) projectUpdates.projectName = updates.title;
       if (Object.hasOwn(updates, "description")) projectUpdates.shortDescription = updates.description;
+      if (Object.hasOwn(updates, "clientEnquiryNo")) projectUpdates.clientEnquiryNo = updates.clientEnquiryNo;
       if (updates.others) {
         for (const [key, value] of Object.entries(updates.others)) {
           projectUpdates[`others.${key}`] = value;
@@ -112,7 +121,7 @@ const nextTenderCode = async () => {
 export const createTenders = async (req, res) => {
   try {
     // Note: 'others' is removed from this destructuring so we can parse it safely below
-    const { title, description, client, status } = req.body;
+    const { title, description, client, status, clientEnquiryNo } = req.body;
 
     // 1. Parse 'others' from a string back into an object
     let others = req.body.others;
@@ -127,9 +136,9 @@ export const createTenders = async (req, res) => {
     }
 
     // 2. Validate required fields (code and category are generated server-side)
-    if (!title?.trim() || !client) {
+    if (!title?.trim() || !client || !clientEnquiryNo?.trim()) {
       return res.status(400).json({
-        error: "Required fields: title, client.",
+        error: "Required fields: title, client, clientEnquiryNo.",
       });
     }
 
@@ -160,6 +169,109 @@ export const createTenders = async (req, res) => {
     const category = existingClient.type;
     const code = await nextTenderCode();
 
+    // 6b. Parse and validate the line items attached to this tender
+    // let lineItems = req.body.lineItems;
+    // if (typeof lineItems === "string") {
+    //   try {
+    //     lineItems = JSON.parse(lineItems);
+    //   } catch {
+    //     return res.status(400).json({ error: "Invalid JSON format in the 'lineItems' field." });
+    //   }
+    // }
+    // if (!Array.isArray(lineItems) || lineItems.length === 0) {
+    //   return res.status(400).json({ error: "At least one line item is required." });
+    // }
+
+    // const parsedLineItems = lineItems.map((item, index) => {
+    //   const name = String(item?.name ?? "").trim();
+    //   const uom = String(item?.uom ?? "").trim();
+    //   const quantity = Number(item?.quantity);
+    //   const price = Number(item?.price);
+
+    //   if (!name) {
+    //     throw Object.assign(new Error(`Line item ${index + 1}: name is required.`), { status: 400 });
+    //   }
+    //   if (
+    //     item?.quantity === undefined || item?.quantity === null || item?.quantity === "" ||
+    //     !Number.isFinite(quantity) || quantity < 0
+    //   ) {
+    //     throw Object.assign(new Error(`Line item ${index + 1}: a valid non-negative quantity is required.`), { status: 400 });
+    //   }
+    //   if (
+    //     item?.price === undefined || item?.price === null || item?.price === "" ||
+    //     !Number.isFinite(price) || price < 0
+    //   ) {
+    //     throw Object.assign(new Error(`Line item ${index + 1}: a valid non-negative price is required.`), { status: 400 });
+    //   }
+
+    //   return {
+    //     itemCode: `${code}-LI-${String(index + 1).padStart(3, "0")}`,
+    //     name,
+    //     uom,
+    //     quantity,
+    //     price,
+    //   };
+    // });
+
+    let lineItems = req.body.lineItems;
+    if (typeof lineItems === "string") {
+      try {
+        lineItems = JSON.parse(lineItems);
+      } catch {
+        return res.status(400).json({ error: "Invalid JSON format in the 'lineItems' field." });
+      }
+    }
+    if (!Array.isArray(lineItems) || lineItems.length === 0) {
+      return res.status(400).json({ error: "At least one line item is required." });
+    }
+
+    const seenItemCodes = new Set();
+    const parsedLineItems = lineItems.map((item, index) => {
+      const rawItemCode = String(item?.itemCode ?? "").trim();
+      const name = String(item?.name ?? "").trim();
+      const description = String(item?.description ?? "").trim();
+      const hsnCode = String(item?.hsnCode ?? "").trim();
+      const uom = String(item?.uom ?? "").trim();
+      const quantity = Number(item?.quantity);
+      const price = Number(item?.price);
+
+      if (!name) {
+        throw Object.assign(new Error(`Line item ${index + 1}: name is required.`), { status: 400 });
+      }
+      if (rawItemCode) {
+        const normalizedCode = rawItemCode.toUpperCase();
+        if (seenItemCodes.has(normalizedCode)) {
+          throw Object.assign(
+            new Error(`Duplicate item code "${rawItemCode}" in submitted line items.`),
+            { status: 400 }
+          );
+        }
+        seenItemCodes.add(normalizedCode);
+      }
+      if (
+        item?.quantity === undefined || item?.quantity === null || item?.quantity === "" ||
+        !Number.isFinite(quantity) || quantity < 0
+      ) {
+        throw Object.assign(new Error(`Line item ${index + 1}: a valid non-negative quantity is required.`), { status: 400 });
+      }
+      if (
+        item?.price === undefined || item?.price === null || item?.price === "" ||
+        !Number.isFinite(price) || price < 0
+      ) {
+        throw Object.assign(new Error(`Line item ${index + 1}: a valid non-negative price is required.`), { status: 400 });
+      }
+
+      return {
+        itemCode: rawItemCode, // empty string falls back to savedTender.code below
+        name,
+        description,
+        hsnCode,
+        uom,
+        quantity,
+        price,
+      };
+    });
+
     // 7. Handle file uploads concurrently
     const tenderFiles = req.files?.tenderDocs || [];
 
@@ -171,6 +283,7 @@ export const createTenders = async (req, res) => {
     const tender = new Tender({
       code,
       title: title.trim(),
+      clientEnquiryNo: clientEnquiryNo.trim(),
       category,
       description,
       client,
@@ -194,12 +307,55 @@ export const createTenders = async (req, res) => {
       }
     }
 
+    // 10. Persist the line items and link their IDs to the tender
+    let createdLineItems;
+    try {
+      createdLineItems = await LineItem.insertMany(
+        parsedLineItems.map((item, index) => ({
+          ...item,
+          itemCode:
+            item.itemCode ||
+            `${savedTender.code}-LI-${String(index + 1).padStart(3, "0")}`,
+          priceHistory: [
+            {
+              previousPrice: null,
+              newPrice: item.price,
+              source: "TENDER_CREATION",
+              tender: savedTender._id,
+            },
+          ],
+        }))
+      );
+    } catch (lineItemError) {
+      await Tender.findByIdAndDelete(savedTender._id);
+      throw lineItemError;
+    }
+
+    try {
+      savedTender.lineItems = createdLineItems.map((item) => item._id);
+      await savedTender.save();
+    } catch (linkError) {
+      await LineItem.deleteMany({
+        _id: { $in: createdLineItems.map((item) => item._id) },
+      });
+      await Tender.findByIdAndDelete(savedTender._id);
+      throw linkError;
+    }
+
+    const tenderWithLineItems = await Tender.findById(savedTender._id)
+      .populate("client")
+      .populate("lineItems");
+
     return res.status(201).json({
       message: "Tender created successfully.",
-      tender: savedTender,
+      tender: tenderWithLineItems,
     });
   } catch (error) {
     console.error("Create tender error:", error);
+
+    if (error.status) {
+      return res.status(error.status).json({ error: error.message });
+    }
 
     // Mongoose validation errors
     if (error.name === "ValidationError") {
@@ -214,8 +370,11 @@ export const createTenders = async (req, res) => {
 
     // Duplicate key error (MongoDB unique index)
     if (error.code === 11000) {
+      const isLineItemDup = error.message?.includes("itemCode");
       return res.status(409).json({
-        error: "Could not generate a unique tender code. Please retry.",
+        error: isLineItemDup
+          ? "One or more line item codes already exist."
+          : "Could not generate a unique tender code. Please retry.",
       });
     }
 
@@ -338,6 +497,67 @@ export const acceptDeal = async (req, res) => {
   }
 };
 
+// Sales Action: Record revised per-unit prices during negotiation (before LIVE only)
+export const saveNegotiation = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { updates } = req.body;
+
+    const tender = await Tender.findById(id);
+    if (!tender) return res.status(404).json({ error: "Tender not found." });
+    if (tender.status === "LIVE" || tender.status === "REJECTED") {
+      return res.status(409).json({ error: "Negotiation is locked once the tender is live or rejected." });
+    }
+    if (!Array.isArray(updates) || updates.length === 0) {
+      return res.status(400).json({ error: "Provide at least one line item price update." });
+    }
+
+    const tenderLineItemIds = new Set((tender.lineItems || []).map(String));
+    for (const entry of updates) {
+      const newPrice = Number(entry?.newPrice);
+      if (!tenderLineItemIds.has(String(entry?.lineItemId))) {
+        return res.status(400).json({ error: "Line item does not belong to this tender." });
+      }
+      if (
+        entry?.newPrice === undefined || entry?.newPrice === null || entry?.newPrice === "" ||
+        !Number.isFinite(newPrice) || newPrice < 0
+      ) {
+        return res.status(400).json({ error: "A valid non-negative price is required." });
+      }
+
+      const lineItem = await LineItem.findById(entry.lineItemId);
+      if (!lineItem) return res.status(404).json({ error: "Line item not found." });
+
+      if (lineItem.price !== newPrice) {
+        lineItem.priceHistory.push({
+          previousPrice: lineItem.price,
+          newPrice,
+          changedAt: new Date(),
+          source: "NEGOTIATION",
+          tender: tender._id,
+        });
+        lineItem.price = newPrice;
+        await lineItem.save();
+      }
+    }
+
+    const updatedTender = await Tender.findById(id)
+      .populate("client")
+      .populate("lineItems");
+
+    return res.status(200).json({
+      message: "Negotiation prices saved.",
+      tender: updatedTender,
+    });
+  } catch (error) {
+    console.error("Save negotiation error:", error);
+    if (error.name === "CastError") {
+      return res.status(400).json({ error: "Invalid line item or tender ID." });
+    }
+    return res.status(500).json({ error: "Failed to save negotiation prices." });
+  }
+};
+
 // Sales Action: Initiate the project with required docs once the CEO has approved -> LIVE
 export const convertToProject = async (req, res) => {
   const session = await mongoose.startSession();
@@ -366,8 +586,10 @@ export const convertToProject = async (req, res) => {
     const newProject = new Project({
       projectCode: `PRJ-${tender.code}`,
       projectName: tender.title,
+      clientEnquiryNo: tender.clientEnquiryNo || "",
       tender: tender._id,
       client: tender.client,
+      lineItems: tender.lineItems || [],
       status: "ACTIVE",
 
       // Initialize the department vaults, carrying over the sales initiation docs
@@ -387,6 +609,8 @@ export const convertToProject = async (req, res) => {
 
     await session.commitTransaction();
     session.endSession();
+
+    await savedProject.populate("lineItems");
 
     return res.status(200).json({
       message: "Project initiated and Tender is now Live.",

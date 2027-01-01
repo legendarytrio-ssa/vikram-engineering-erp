@@ -26,6 +26,39 @@ const SpecificationSchema = new Schema(
 );
 
 // ==================================================
+// PRICE CHANGE LOG SCHEMA
+// ==================================================
+
+const PriceChangeSchema = new Schema(
+  {
+    previousPrice: {
+      type: Number,
+      default: null,
+      min: 0,
+    },
+    newPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+    changedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    source: {
+      type: String,
+      enum: ["TENDER_CREATION", "NEGOTIATION", "LINE_ITEM_CREATE", "LINE_ITEM_UPDATE"],
+      default: "LINE_ITEM_UPDATE",
+    },
+    tender: {
+      type: Schema.Types.ObjectId,
+      ref: "Tender",
+    },
+  },
+  { _id: false }
+);
+
+// ==================================================
 // LINE ITEM SCHEMA
 // ==================================================
 
@@ -73,6 +106,12 @@ const LineItemSchema = new Schema(
       type: Number,
       required: true,
       min: 0,
+    },
+
+    // Chronological log of every price change (price is per unit)
+    priceHistory: {
+      type: [PriceChangeSchema],
+      default: [],
     },
 
     specifications: {

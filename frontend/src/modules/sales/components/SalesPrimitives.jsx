@@ -124,6 +124,11 @@ export function TenderTable({ tenders, loading = false, pending = false, onOpen,
           <p className="mt-0.5 truncate text-xs text-zinc-500">
             {tender.client?.name || "Unknown client"}
           </p>
+          {tender.clientEnquiryNo && (
+            <p className="mt-0.5 truncate font-mono text-[11px] text-zinc-500">
+              Enquiry: {tender.clientEnquiryNo}
+            </p>
+          )}
         </div>
       ),
     },
@@ -351,6 +356,7 @@ export function ProjectTable({
 
             <p className="mt-1 truncate text-xs text-zinc-500">
               {code}
+              {project.clientEnquiryNo ? ` · Enquiry ${project.clientEnquiryNo}` : ""}
             </p>
           </div>
         );
@@ -877,6 +883,7 @@ export function TenderDrawer({
 
         <div className="grid grid-cols-2 gap-2">
           <MetaTile label="Client">{tender.client?.name || "Unknown client"}</MetaTile>
+          <MetaTile label="Client Enquiry No">{tender.clientEnquiryNo || "—"}</MetaTile>
           <MetaTile label="Documents">
             {(tender.tenderDocs || []).length} attached
           </MetaTile>

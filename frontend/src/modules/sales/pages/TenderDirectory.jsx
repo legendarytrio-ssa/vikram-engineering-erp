@@ -20,10 +20,14 @@ import {
   Settings2,
   X,
   XCircle,
+  History,
+  Printer
 } from "lucide-react";
 
 import Header from "../components/landing/Header";
 import LostBidModal from "../components/LostBidModal";
+import CeoAccessLink from "../components/CeoAccessLink";
+import { printTenderPdf } from "../utils/printTenderpdf.js";
 import {
   AttachmentPanel,
   DocumentTable,
@@ -58,11 +62,10 @@ const loadTestState = () => {
     const parsed = raw ? JSON.parse(raw) : {};
     return {
       deals: parsed.deals || {},
-      negotiations: parsed.negotiations || {},
       edits: parsed.edits || {},
     };
   } catch {
-    return { deals: {}, negotiations: {}, edits: {} };
+    return { deals: {}, edits: {} };
   }
 };
 
@@ -85,17 +88,10 @@ const formatDate = (value) => {
   });
 };
 
-const formatQuotedPrice = (value, fallback = "") => {
-  const raw = String(value ?? "").trim();
-  if (!raw) return fallback;
-  const digits = raw.replace(/[^\d.]/g, "");
-  if (!digits) return raw;
-  const [whole = "", decimal = ""] = digits.split(".");
-  if (!whole && !decimal) return raw;
-  const number = Number(whole || "0");
-  if (!Number.isFinite(number)) return raw;
-  const formattedWhole = number.toLocaleString("en-IN");
-  return `₹ ${decimal ? `${formattedWhole}.${decimal}` : formattedWhole}`;
+const formatPrice = (value) => {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "—";
+  return `₹ ${number.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 };
 
 const displayStatus = (tender, dealState) => {
@@ -110,8 +106,15 @@ const displayStatus = (tender, dealState) => {
   return tender.status || "PENDING";
 };
 
+
 function ReadOnlyModal({ tender, deal, onClose, onView, onDownload }) {
   if (!tender) return null;
+
+  const lineItems = Array.isArray(tender.lineItems) ? tender.lineItems : [];
+  const grandTotal = lineItems.reduce(
+    (sum, item) => sum + Number(item.quantity || 0) * Number(item.price || 0),
+    0,
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -120,7 +123,7 @@ function ReadOnlyModal({ tender, deal, onClose, onView, onDownload }) {
         onClick={onClose}
         aria-hidden
       />
-      <div className="relative z-10 flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+      <div className="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-5 py-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
@@ -130,16 +133,27 @@ function ReadOnlyModal({ tender, deal, onClose, onView, onDownload }) {
               {tender.title || "Untitled tender"}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2 text-zinc-400 hover:text-zinc-100"
-          >
-            <X size={15} />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => printTenderPdf(tender)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              <Printer size={14} />
+              Print PDF
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2 text-zinc-400 hover:text-zinc-100"
+            >
+              <X size={15} />
+            </button>
+          </div>
         </div>
 
         <div className="max-h-[72vh] space-y-5 overflow-y-auto p-5">
+          {/* Core Details */}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
               <p className="text-[10px] uppercase tracking-[0.14em] text-zinc-500">
@@ -179,6 +193,95 @@ function ReadOnlyModal({ tender, deal, onClose, onView, onDownload }) {
             </div>
           </div>
 
+          {/* Line Items Section */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-zinc-400">
+                Line items
+              </p>
+              <span className="rounded-full border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[10px] tabular-nums text-zinc-500">
+                {lineItems.length}
+              </span>
+            </div>
+
+            {lineItems.length === 0 ? (
+              <p className="rounded-xl border border-dashed border-zinc-800 bg-zinc-950/40 px-4 py-5 text-center text-xs text-zinc-500">
+                No line items recorded for this tender.
+              </p>
+            ) : (
+              <div className="erp-scrollbar overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
+                <table className="w-full min-w-[700px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-zinc-800 bg-zinc-900/70 text-[10px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                      <th className="px-3.5 py-2.5">Item Code</th>
+                      <th className="px-3.5 py-2.5">Item Name &amp; Desc</th>
+                      <th className="px-3.5 py-2.5">HSN</th>
+                      <th className="px-3.5 py-2.5">UOM</th>
+                      <th className="px-3.5 py-2.5 text-right">Qty</th>
+                      <th className="px-3.5 py-2.5 text-right">Price / Unit (₹)</th>
+                      <th className="px-3.5 py-2.5 text-right">Total (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/60">
+                    {lineItems.map((item, idx) => {
+                      const total =
+                        Number(item.quantity || 0) * Number(item.price || 0);
+                      return (
+                        <tr
+                          key={item._id || `${item.itemCode}-${idx}`}
+                          className="align-top transition hover:bg-zinc-900/40"
+                        >
+                          <td className="px-3.5 py-3 font-mono text-emerald-400">
+                            {item.itemCode || "—"}
+                          </td>
+                          <td className="px-3.5 py-3">
+                            <p className="font-medium text-zinc-200">
+                              {item.name || "Untitled item"}
+                            </p>
+                            {item.description && (
+                              <p className="mt-0.5 max-w-[240px] whitespace-pre-wrap text-[11px] leading-4 text-zinc-500">
+                                {item.description}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-3.5 py-3 text-zinc-400">
+                            {item.hsnCode || "—"}
+                          </td>
+                          <td className="px-3.5 py-3 text-zinc-400">
+                            {item.uom || "—"}
+                          </td>
+                          <td className="px-3.5 py-3 text-right tabular-nums text-zinc-300">
+                            {item.quantity ?? 0}
+                          </td>
+                          <td className="px-3.5 py-3 text-right tabular-nums text-zinc-300">
+                            {formatPrice(item.price)}
+                          </td>
+                          <td className="px-3.5 py-3 text-right font-medium tabular-nums text-zinc-100">
+                            {formatPrice(total)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr className="border-t border-zinc-800 bg-zinc-900/50">
+                      <td
+                        colSpan={6}
+                        className="px-3.5 py-2.5 text-right text-[11px] font-semibold uppercase tracking-[0.1em] text-zinc-400"
+                      >
+                        Grand Total
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right text-sm font-semibold tabular-nums text-emerald-400">
+                        {formatPrice(grandTotal)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Document Groups */}
           {DOC_GROUPS.map((group) => {
             const docs = tender[group.key] || [];
             return (
@@ -217,6 +320,7 @@ function EditModal({
   onDownload,
 }) {
   const [title, setTitle] = useState("");
+  const [clientEnquiryNo, setClientEnquiryNo] = useState("");
   const [description, setDescription] = useState("");
   const [draftKey, setDraftKey] = useState(null);
 
@@ -224,11 +328,13 @@ function EditModal({
   if (tender && tenderKey !== draftKey) {
     setDraftKey(tenderKey);
     setTitle(tender.title || "");
+    setClientEnquiryNo(tender.clientEnquiryNo || "");
     setDescription(tender.description || "");
   }
   if (!tender && draftKey !== null) {
     setDraftKey(null);
     setTitle("");
+    setClientEnquiryNo("");
     setDescription("");
   }
 
@@ -267,6 +373,16 @@ function EditModal({
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500/50"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-zinc-400">
+                Client Enquiry No
+              </label>
+              <input
+                value={clientEnquiryNo}
+                onChange={(e) => setClientEnquiryNo(e.target.value)}
                 className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-sm text-zinc-100 outline-none focus:border-emerald-500/50"
               />
             </div>
@@ -325,7 +441,11 @@ function EditModal({
           <button
             type="button"
             onClick={() =>
-              onSave({ title: title.trim(), description: description.trim() })
+              onSave({
+                title: title.trim(),
+                clientEnquiryNo: clientEnquiryNo.trim(),
+                description: description.trim(),
+              })
             }
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
           >
@@ -337,60 +457,43 @@ function EditModal({
   );
 }
 
-function NegotiationModal({ tender, projects, negotiation, onClose, onSave }) {
-  const existing = negotiation || {};
-  const [savedOffers, setSavedOffers] = useState({});
+function NegotiationModal({ tender, onClose, onSave, saving = false }) {
   const [drafts, setDrafts] = useState({});
   const [draftKey, setDraftKey] = useState(null);
+  const [activeLogItemId, setActiveLogItemId] = useState(null);
 
   const tenderKey = tender?._id || null;
   if (tender && tenderKey !== draftKey) {
     setDraftKey(tenderKey);
-    setSavedOffers(existing.offers || {});
     setDrafts({});
+    setActiveLogItemId(null);
   }
   if (!tender && draftKey !== null) {
     setDraftKey(null);
-    setSavedOffers({});
     setDrafts({});
+    setActiveLogItemId(null);
   }
 
   if (!tender) return null;
 
-  const dummyItems = [
-    {
-      id: "item-1",
-      lineItem: tender.title || "Primary line item",
-      lastQuotedPrice: existing.offers?.["item-1"]?.lastQuotedPrice || "₹ 12,50,000",
-      source: "Dummy (test)",
-    },
-    {
-      id: "item-2",
-      lineItem: `${tender.client?.name || "Client"} scope / supply`,
-      lastQuotedPrice: existing.offers?.["item-2"]?.lastQuotedPrice || "₹ 4,80,000",
-      source: projects[0]?.projectCode
-        ? `Ref: ${projects[0].projectCode}`
-        : "Dummy (test)",
-    },
-  ];
+  const lineItems = Array.isArray(tender.lineItems) ? tender.lineItems : [];
+  const isReadOnly = tender.status === "LIVE" || tender.status === "REJECTED";
 
-  const saveItem = (itemId) => {
-    const raw = drafts[itemId] ?? "";
-    const trimmed = raw.trim();
-    if (!trimmed) return;
+  const activeLogItem =
+    lineItems.find((item) => item._id === activeLogItemId) || null;
+  const activeLogEntries = Array.isArray(activeLogItem?.priceHistory)
+    ? activeLogItem.priceHistory
+    : [];
 
-    const formatted = formatQuotedPrice(trimmed, trimmed);
-    const nextOffers = {
-      ...savedOffers,
-      [itemId]: {
-        newOffer: formatted,
-        lastQuotedPrice: formatted,
-      },
-    };
+  const saveItem = async (item) => {
+    const raw = drafts[item._id] ?? "";
+    const newPrice = Number(raw);
+    if (!String(raw).trim() || !Number.isFinite(newPrice) || newPrice < 0) return;
 
-    setSavedOffers(nextOffers);
-    setDrafts((prev) => ({ ...prev, [itemId]: "" }));
-    onSave({ offers: nextOffers }, { close: false });
+    const ok = await onSave([{ lineItemId: item._id, newPrice }]);
+    if (ok) {
+      setDrafts((previous) => ({ ...previous, [item._id]: "" }));
+    }
   };
 
   return (
@@ -400,17 +503,19 @@ function NegotiationModal({ tender, projects, negotiation, onClose, onSave }) {
         onClick={onClose}
         aria-hidden
       />
-      <div className="relative z-10 w-full max-w-4xl overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+      <div className="relative z-10 w-full max-w-6xl overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-5 py-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-amber-400">
-              Negotiation window (test)
+              {isReadOnly ? "Negotiation history" : "Negotiation window"}
             </p>
             <h2 className="mt-1 text-base font-semibold text-zinc-100">
               {tender.code} · {tender.title}
             </h2>
             <p className="mt-1 text-xs text-zinc-500">
-              Dummy line items for test. Save per item; values persist locally after refresh.
+              {isReadOnly
+                ? "Negotiation is locked now that this tender is live. Final per-unit prices and item-wise logs are shown below."
+                : "Save a new per-unit price offer per line item to update its last quoted price."}
             </p>
           </div>
           <button
@@ -423,79 +528,203 @@ function NegotiationModal({ tender, projects, negotiation, onClose, onSave }) {
         </div>
 
         <div className="erp-scrollbar overflow-x-auto p-5">
-          <table className="w-full min-w-[820px] border-collapse text-sm">
+          <table className="w-full min-w-[960px] border-collapse text-sm">
             <thead>
               <tr className="border-b border-zinc-800 bg-zinc-950/70">
                 <th className="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                  Line-Item Details
+                  Name
                 </th>
                 <th className="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                  Last Quoted Price
+                  UOM
+                </th>
+                <th className="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  Quantity
+                </th>
+                <th className="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  Last Quoted Price (Price / Unit (₹))
                 </th>
                 <th className="px-4 py-3 text-left text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
-                  New Offer
+                  New Price Offer (Price / Unit (₹))
+                </th>
+                <th className="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  Total Price
+                </th>
+                <th className="px-4 py-3 text-right text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500">
+                  Log
                 </th>
               </tr>
             </thead>
             <tbody>
-              {dummyItems.map((item) => {
-                const current = savedOffers[item.id] || {};
-                const lastQuoted = formatQuotedPrice(
-                  current.lastQuotedPrice || item.lastQuotedPrice,
-                  item.lastQuotedPrice,
-                );
-                const draft = drafts[item.id] ?? "";
+              {lineItems.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-zinc-500">
+                    No line items recorded for this tender.
+                  </td>
+                </tr>
+              ) : (
+                lineItems.map((item) => {
+                  const draft = drafts[item._id] ?? "";
+                  const total = Number(item.quantity || 0) * Number(item.price || 0);
+                  const logCount = Array.isArray(item.priceHistory)
+                    ? item.priceHistory.length
+                    : 0;
+                  const isLogOpen = activeLogItemId === item._id;
 
-                return (
-                  <tr
-                    key={item.id}
-                    className="border-b border-zinc-800/60 align-top last:border-0"
-                  >
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-zinc-100">{item.lineItem}</p>
-                      <p className="mt-1 text-xs text-zinc-500">{item.source}</p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-2 font-medium text-amber-300">
-                        {lastQuoted}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <textarea
-                        value={draft}
-                        onChange={(e) =>
-                          setDrafts((prev) => ({ ...prev, [item.id]: e.target.value }))
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && !e.shiftKey) {
-                            e.preventDefault();
-                            saveItem(item.id);
-                          }
-                        }}
-                        rows={2}
-                        placeholder="Type new offer (e.g. 1250000)"
-                        className="w-full resize-y rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-amber-500/50"
-                      />
-                      <div className="mt-2 flex items-center justify-between gap-3">
-                        <p className="text-[11px] text-zinc-500">
-                          Press Enter or Save to update. Shift+Enter for a new line.
-                        </p>
+                  return (
+                    <tr
+                      key={item._id}
+                      className={`border-b border-zinc-800/60 align-top last:border-0 ${isLogOpen ? "bg-amber-500/[0.04]" : ""
+                        }`}
+                    >
+                      <td className="px-4 py-3 font-medium text-zinc-100">
+                        {item.name || "Untitled item"}
+                      </td>
+                      <td className="px-4 py-3 text-zinc-400">{item.uom || "—"}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-zinc-300">
+                        {item.quantity ?? 0}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <span className="inline-flex rounded-lg border border-zinc-800 bg-zinc-950/70 px-3 py-1.5 font-medium tabular-nums text-amber-300">
+                          {formatPrice(item.price)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        {isReadOnly ? (
+                          <span className="text-xs text-zinc-600">Locked</span>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              value={draft}
+                              onChange={(e) =>
+                                setDrafts((previous) => ({
+                                  ...previous,
+                                  [item._id]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  saveItem(item);
+                                }
+                              }}
+                              placeholder="New price / unit"
+                              className="w-36 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-amber-500/50"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => saveItem(item)}
+                              disabled={!String(draft).trim() || saving}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-[11px] font-semibold text-amber-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Save size={12} /> Save
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium tabular-nums text-zinc-100">
+                        {formatPrice(total)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
                         <button
                           type="button"
-                          onClick={() => saveItem(item.id)}
-                          disabled={!draft.trim()}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-[11px] font-semibold text-amber-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
+                          onClick={() =>
+                            setActiveLogItemId((prev) =>
+                              prev === item._id ? null : item._id,
+                            )
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${isLogOpen
+                              ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
+                              : "border-zinc-700 bg-zinc-950/70 text-zinc-300 hover:border-amber-500/40 hover:text-amber-300"
+                            }`}
                         >
-                          <Save size={12} /> Save
+                          <History size={12} />
+                          Log
+                          <span className="rounded-full bg-zinc-800 px-1.5 py-0.5 text-[10px] tabular-nums text-zinc-400">
+                            {logCount}
+                          </span>
                         </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
+
+        {/* Item-wise Price Change Log Panel */}
+        {activeLogItem && (
+          <div className="border-t border-zinc-800 bg-zinc-950/40 px-5 py-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-amber-400">
+                  Price change log
+                </p>
+                <p className="mt-0.5 text-sm font-medium text-zinc-200">
+                  {activeLogItem.name || activeLogItem.itemCode || "Line item"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveLogItemId(null)}
+                className="rounded-lg border border-zinc-800 bg-zinc-900 p-1.5 text-zinc-400 transition hover:text-zinc-100"
+                aria-label="Close item log"
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            {activeLogEntries.length === 0 ? (
+              <p className="mt-3 rounded-xl border border-dashed border-zinc-800 px-4 py-5 text-center text-xs text-zinc-500">
+                No price changes recorded for this item yet.
+              </p>
+            ) : (
+              <div className="erp-scrollbar mt-3 max-h-48 overflow-y-auto rounded-xl border border-zinc-800 bg-zinc-950/60">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="border-b border-zinc-800 text-left text-[10px] uppercase tracking-[0.1em] text-zinc-500">
+                      <th className="px-3 py-2">#</th>
+                      <th className="px-3 py-2">Previous</th>
+                      <th className="px-3 py-2">New</th>
+                      <th className="px-3 py-2">Changed At</th>
+                      <th className="px-3 py-2">Source</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeLogEntries.map((entry, index) => (
+                      <tr
+                        key={`${activeLogItem._id}-${index}`}
+                        className="border-b border-zinc-800/60 last:border-0"
+                      >
+                        <td className="px-3 py-2 tabular-nums text-zinc-500">
+                          {index + 1}
+                        </td>
+                        <td className="px-3 py-2 text-zinc-400">
+                          {entry.previousPrice === null ||
+                            entry.previousPrice === undefined
+                            ? "Initial"
+                            : formatPrice(entry.previousPrice)}
+                        </td>
+                        <td className="px-3 py-2 font-medium text-amber-300">
+                          {formatPrice(entry.newPrice)}
+                        </td>
+                        <td className="px-3 py-2 text-zinc-500">
+                          {formatDate(entry.changedAt)}
+                        </td>
+                        <td className="px-3 py-2 text-zinc-500">
+                          {entry.source || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex justify-end gap-2 border-t border-zinc-800 px-5 py-4">
           <button
@@ -514,7 +743,6 @@ function NegotiationModal({ tender, projects, negotiation, onClose, onSave }) {
 export default function TenderDirectory() {
   const {
     tenders,
-    projects,
     tendersLoading,
     loadError,
     isRefreshing,
@@ -549,6 +777,7 @@ export default function TenderDirectory() {
   const [viewTender, setViewTender] = useState(null);
   const [editTender, setEditTender] = useState(null);
   const [negotiationTender, setNegotiationTender] = useState(null);
+  const [negotiationSaving, setNegotiationSaving] = useState(false);
   const [actionTender, setActionTender] = useState(null);
   const [actionError, setActionError] = useState("");
 
@@ -696,17 +925,30 @@ export default function TenderDirectory() {
     setActiveTenderId(tender._id);
   };
 
-  const handleSaveNegotiation = (payload, options = {}) => {
-    if (!negotiationTender) return;
-    setTestState((previous) => ({
-      ...previous,
-      negotiations: {
-        ...previous.negotiations,
-        [negotiationTender._id]: payload,
-      },
-    }));
-    if (options.close !== false) {
-      setNegotiationTender(null);
+  const handleSaveNegotiation = async (updates) => {
+    if (!negotiationTender) return false;
+    setNegotiationSaving(true);
+    try {
+      const res = await salesApi.patch(
+        `/tenders/${negotiationTender._id}/negotiation`,
+        { updates },
+      );
+      const updatedTender = res.data.tender;
+      setTenders((previous) =>
+        previous.map((tender) =>
+          tender._id === updatedTender._id ? updatedTender : tender,
+        ),
+      );
+      return true;
+    } catch (error) {
+      console.error("Failed to save negotiation prices", error);
+      window.alert(
+        error.response?.data?.error ||
+        "Could not save negotiation prices. Please try again.",
+      );
+      return false;
+    } finally {
+      setNegotiationSaving(false);
     }
   };
 
@@ -922,17 +1164,15 @@ export default function TenderDirectory() {
                   key={chip.key}
                   type="button"
                   onClick={() => setStatusFilter(chip.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
-                    isActive
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${isActive
                       ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                       : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-                  }`}
+                    }`}
                 >
                   {chip.label}
                   <span
-                    className={`tabular-nums ${
-                      isActive ? "text-emerald-400/70" : "text-zinc-600"
-                    }`}
+                    className={`tabular-nums ${isActive ? "text-emerald-400/70" : "text-zinc-600"
+                      }`}
                   >
                     {chip.count}
                   </span>
@@ -998,9 +1238,8 @@ export default function TenderDirectory() {
                     {columns.map((col) => (
                       <th
                         key={col.key}
-                        className={`px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500 ${
-                          col.align === "right" ? "text-right" : "text-left"
-                        }`}
+                        className={`px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-zinc-500 ${col.align === "right" ? "text-right" : "text-left"
+                          }`}
                         style={col.width ? { width: col.width } : undefined}
                       >
                         {col.label}
@@ -1027,22 +1266,20 @@ export default function TenderDirectory() {
                         onAnimationEnd={
                           highlightId === tender._id
                             ? (event) => {
-                                if (event.animationName === "directory-row-highlight") {
-                                  clearHighlight();
-                                }
+                              if (event.animationName === "directory-row-highlight") {
+                                clearHighlight();
                               }
+                            }
                             : undefined
                         }
-                        className={`border-b border-zinc-800/60 align-top transition hover:bg-zinc-800/25 last:border-0 ${
-                          highlightId === tender._id ? "directory-row-highlight" : ""
-                        }`}
+                        className={`border-b border-zinc-800/60 align-top transition hover:bg-zinc-800/25 last:border-0 ${highlightId === tender._id ? "directory-row-highlight" : ""
+                          }`}
                       >
                         {columns.map((col) => (
                           <td
                             key={col.key}
-                            className={`px-4 py-3 align-top ${
-                              col.align === "right" ? "text-right" : "text-left"
-                            }`}
+                            className={`px-4 py-3 align-top ${col.align === "right" ? "text-right" : "text-left"
+                              }`}
                           >
                             {col.render(tender, index)}
                           </td>
@@ -1069,6 +1306,7 @@ export default function TenderDirectory() {
           >
             Client Directory <ArrowUpRight size={13} />
           </Link>
+          <CeoAccessLink />
         </div>
       </div>
 
@@ -1083,7 +1321,7 @@ export default function TenderDirectory() {
         const isCeoApproved = status === "CEO_APPROVED";
         const isLive = status === "LIVE";
         const isRejected = status === "REJECTED";
-        const canNegotiate = isApplied || isLive;
+        const canNegotiate = !isLive && !isRejected;
 
         const cardClass =
           "flex flex-col justify-between gap-4 rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4 transition hover:border-zinc-700 sm:p-5";
@@ -1177,7 +1415,9 @@ export default function TenderDirectory() {
                       <div>
                         <h3 className="text-sm font-semibold text-zinc-100">Negotiation</h3>
                         <p className="mt-1 text-xs leading-5 text-zinc-500">
-                          Review line items and record revised offers.
+                          {isLive
+                            ? "View final prices and previously recorded price changes."
+                            : "Review line items and record revised offers before going live."}
                         </p>
                       </div>
                     </div>
@@ -1187,19 +1427,24 @@ export default function TenderDirectory() {
                         setActionTender(null);
                         setNegotiationTender(tender);
                       }}
-                      disabled={!canNegotiate}
+                      disabled={!canNegotiate && !isLive}
                       title={
-                        canNegotiate
-                          ? "Open negotiation window"
-                          : "Available after the deal is accepted"
+                        isLive
+                          ? "View recorded price changes (read-only)"
+                          : canNegotiate
+                            ? "Open negotiation window"
+                            : "Not available for rejected tenders"
                       }
                       className={`${actionButtonClass} border border-amber-500/30 bg-amber-500/10 text-amber-300 hover:bg-amber-500/15`}
                     >
-                      <Handshake size={13} /> Open negotiation
+                      <Handshake size={13} />
+                      {isLive ? "View negotiation history" : "Open negotiation"}
                     </button>
-                    {!canNegotiate && (
+                    {(isLive || !canNegotiate) && (
                       <p className="text-[10px] text-zinc-600">
-                        Available after the deal is accepted.
+                        {isLive
+                          ? "Editing is disabled after the tender goes live."
+                          : "Not available for rejected tenders."}
                       </p>
                     )}
                   </article>
@@ -1352,11 +1597,10 @@ export default function TenderDirectory() {
                     <article className={`${cardClass} sm:col-span-2`}>
                       <div className="flex items-start gap-3">
                         <span
-                          className={`rounded-xl p-2.5 ${
-                            isRejected
+                          className={`rounded-xl p-2.5 ${isRejected
                               ? "bg-rose-500/10 text-rose-400"
                               : "bg-teal-500/10 text-teal-400"
-                          }`}
+                            }`}
                         >
                           {isRejected ? <XCircle size={17} /> : <CheckCircle2 size={17} />}
                         </span>
@@ -1409,9 +1653,11 @@ export default function TenderDirectory() {
       />
 
       <NegotiationModal
-        tender={negotiationTender}
-        projects={projects}
-        negotiation={getNegotiationById(negotiationTender, testState)}
+        tender={
+          mergedTenders.find((tender) => tender._id === negotiationTender?._id) ||
+          negotiationTender
+        }
+        saving={negotiationSaving}
         onClose={() => setNegotiationTender(null)}
         onSave={handleSaveNegotiation}
       />
@@ -1439,9 +1685,4 @@ export default function TenderDirectory() {
       />
     </main>
   );
-}
-
-function getNegotiationById(tender, state) {
-  if (!tender) return null;
-  return state.negotiations?.[tender._id] || null;
 }

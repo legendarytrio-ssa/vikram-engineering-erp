@@ -64,7 +64,7 @@ export const getClientTenders = async (req, res) => {
     const [items, total] = await Promise.all([
       Tender.find(filter)
         .sort({ createdAt: -1 })
-        .select("code title category status createdAt")
+        .select("code title clientEnquiryNo category status createdAt")
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
@@ -109,7 +109,7 @@ export const getClientProjects = async (req, res) => {
     const [items, total] = await Promise.all([
       Project.find(filter)
         .sort({ createdAt: -1 })
-        .select("projectCode projectName shortDescription status createdAt")
+        .select("projectCode projectName clientEnquiryNo shortDescription status createdAt")
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),

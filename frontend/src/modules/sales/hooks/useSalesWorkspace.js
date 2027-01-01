@@ -30,7 +30,6 @@ export default function useSalesWorkspace() {
   const [lostBidError, setLostBidError] = useState("");
 
   // UI/test-only state for the Tender Directory workflow.
-  const [negotiationByTender, setNegotiationByTender] = useState({});
   const [dealByTender, setDealByTender] = useState({});
 
   const fetchAll = useCallback(async () => {
@@ -372,16 +371,6 @@ export default function useSalesWorkspace() {
     );
   }, []);
 
-  const saveNegotiation = useCallback((tenderId, entry) => {
-    setNegotiationByTender((previous) => ({
-      ...previous,
-      [tenderId]: {
-        ...(previous[tenderId] || {}),
-        ...entry,
-      },
-    }));
-  }, []);
-
   return {
     tenders,
     setTenders,
@@ -402,7 +391,6 @@ export default function useSalesWorkspace() {
     projectDocSelections,
     lostBidTender,
     lostBidError,
-    negotiationByTender,
     dealByTender,
     setActiveTenderId,
     setActiveProjectCode,
@@ -421,6 +409,5 @@ export default function useSalesWorkspace() {
     markDealAccepted,
     markDealRejected,
     saveTenderEditsLocal,
-    saveNegotiation,
   };
 }
