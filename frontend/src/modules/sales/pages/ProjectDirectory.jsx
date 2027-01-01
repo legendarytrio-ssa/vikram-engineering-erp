@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import Header from "../components/landing/Header";
+import CeoAccessLink from "../components/CeoAccessLink";
 import {
   EmptyState,
   LoadingChip,
@@ -409,6 +410,7 @@ export default function ProjectDirectory() {
           >
             Client Directory <ArrowUpRight size={13} />
           </Link>
+          <CeoAccessLink />
         </div>
       </div>
       <ProjectChatModal

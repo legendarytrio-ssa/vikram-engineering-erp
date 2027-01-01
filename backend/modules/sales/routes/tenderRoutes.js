@@ -12,6 +12,7 @@ import {
   convertToProject,
   markPoIssued,
   getTenderFileViewUrl,
+  saveNegotiation,
 } from "../controllers/tenderController.js";
 import { upload } from "../../../config/upload.js";
 
@@ -32,6 +33,7 @@ router.get("/download-file", getTenderFileUrl);
 router.get("/view-file", getTenderFileViewUrl);
 
 router.patch("/:id/accept-deal", acceptDeal);
+router.patch("/:id/negotiation", saveNegotiation);
 router.patch("/:id/approve", upload.fields([{ name: "applicationDocs", maxCount: 10 }]), approveTender);
 router.patch("/:id/reject", rejectTender);
 router.post("/:id/convert", upload.fields([{ name: "projectDocs", maxCount: 10 }]), convertToProject);

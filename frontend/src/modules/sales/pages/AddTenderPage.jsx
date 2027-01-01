@@ -8,17 +8,254 @@ import {
   Check,
   CirclePlus,
   ClipboardList,
+  FileUp,
+  Pencil,
   Search,
   Settings2,
   Trash2,
   Users,
-  FileUp,
+  X,
 } from "lucide-react";
 
 import Header from "../components/landing/Header";
 import FieldLabel from "../components/forms/FieldLabel";
 import TextInput from "../components/forms/TextInput";
 import salesApi from "../services/salesApi";
+
+const EMPTY_LINE_ITEM = {
+  itemCode: "",
+  name: "",
+  hsnCode: "",
+  uom: "",
+  quantity: "",
+  price: "",
+  description: "",
+};
+
+function LineItemModal({ open, initialItem, onClose, onSave }) {
+  const [form, setForm] = useState(EMPTY_LINE_ITEM);
+  const [modalError, setModalError] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setForm(initialItem ? { ...initialItem } : { ...EMPTY_LINE_ITEM });
+      setModalError("");
+    }
+  }, [open, initialItem]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") onClose();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const updateField = (field, value) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
+    if (modalError) setModalError("");
+  };
+
+  const handleSave = () => {
+    const itemCode = form.itemCode.trim();
+    const name = form.name.trim();
+    const quantity = Number(form.quantity);
+    const price = Number(form.price);
+
+    if (!itemCode) {
+      setModalError("Item code is required.");
+      return;
+    }
+    if (!name) {
+      setModalError("Line item name is required.");
+      return;
+    }
+    if (form.quantity === "" || !Number.isFinite(quantity) || quantity < 0) {
+      setModalError("A valid non-negative quantity is required.");
+      return;
+    }
+    if (form.price === "" || !Number.isFinite(price) || price < 0) {
+      setModalError("A valid non-negative price is required.");
+      return;
+    }
+
+    onSave({
+      id: initialItem?.id || crypto.randomUUID(),
+      itemCode,
+      name,
+      hsnCode: form.hsnCode.trim(),
+      uom: form.uom.trim(),
+      quantity: String(quantity),
+      price: String(price),
+      description: form.description.trim(),
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+        onClick={onClose}
+        aria-hidden
+      />
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={initialItem ? "Edit Line Item" : "Add Line Item"}
+        className="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl"
+      >
+        {/* Modal Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-zinc-800 px-6 py-4">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-emerald-500">
+              {initialItem ? "UPDATE LINE ITEM" : "NEW LINE ITEM"}
+            </p>
+            <h3 className="mt-1 text-lg font-semibold text-zinc-100">
+              {initialItem ? "Edit Line Item" : "Add Line Item"}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close modal"
+            className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2 text-zinc-400 transition hover:border-zinc-700 hover:text-zinc-100"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Modal Body */}
+        <div className="max-h-[75vh] overflow-y-auto px-6 py-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <FieldLabel htmlFor="modal-item-name" required>
+                Item Name
+              </FieldLabel>
+              <TextInput
+                id="modal-item-name"
+                value={form.name}
+                onChange={(e) => updateField("name", e.target.value)}
+                placeholder="e.g. Titanium Alloy Rod"
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="modal-item-code" required>
+                Item Code
+              </FieldLabel>
+              <TextInput
+                id="modal-item-code"
+                value={form.itemCode}
+                onChange={(e) => updateField("itemCode", e.target.value)}
+                placeholder="e.g. ITM-TI-001"
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="modal-item-hsn">HSN Code</FieldLabel>
+              <TextInput
+                id="modal-item-hsn"
+                value={form.hsnCode}
+                onChange={(e) => updateField("hsnCode", e.target.value)}
+                placeholder="e.g. 8108"
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="modal-item-uom">
+                Unit of Measurement (UOM)
+              </FieldLabel>
+              <TextInput
+                id="modal-item-uom"
+                value={form.uom}
+                onChange={(e) => updateField("uom", e.target.value)}
+                placeholder="e.g. KG, NOS, MTR"
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="modal-item-qty" required>
+                Quantity
+              </FieldLabel>
+              <input
+                id="modal-item-qty"
+                type="number"
+                min="0"
+                step="any"
+                value={form.quantity}
+                onChange={(e) => updateField("quantity", e.target.value)}
+                placeholder="0"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20"
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="modal-item-price" required>
+                Price / Unit (₹)
+              </FieldLabel>
+              <input
+                id="modal-item-price"
+                type="number"
+                min="0"
+                step="any"
+                value={form.price}
+                onChange={(e) => updateField("price", e.target.value)}
+                placeholder="0.00"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <FieldLabel htmlFor="modal-item-desc">Description</FieldLabel>
+              <textarea
+                id="modal-item-desc"
+                rows={3}
+                value={form.description}
+                onChange={(e) => updateField("description", e.target.value)}
+                placeholder="Optional technical specifications or item details…"
+                className="w-full resize-y rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-3 text-sm text-zinc-100 outline-none transition placeholder:text-zinc-600 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20"
+              />
+            </div>
+          </div>
+
+          {modalError && (
+            <div className="mt-4 rounded-xl border border-rose-900/50 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-400">
+              {modalError}
+            </div>
+          )}
+        </div>
+
+        {/* Modal Footer */}
+        <div className="flex items-center justify-end gap-2 border-t border-zinc-800 bg-zinc-950/50 px-6 py-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl px-4 py-2.5 text-sm font-semibold text-zinc-400 transition hover:bg-zinc-800 hover:text-zinc-200"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500"
+          >
+            <Check size={15} />
+            {initialItem ? "Update Item" : "Add Item"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function AddTenderPage() {
   const navigate = useNavigate();
@@ -27,9 +264,14 @@ export default function AddTenderPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Form State aligned with Tender Mongoose Schema
-  // Code and category are assigned by the server (category comes from the client).
   const [title, setTitle] = useState("");
+  const [clientEnquiryNo, setClientEnquiryNo] = useState("");
   const [description, setDescription] = useState("");
+
+  // Line items added via modal
+  const [lineItems, setLineItems] = useState([]);
+  const [isLineItemModalOpen, setIsLineItemModalOpen] = useState(false);
+  const [editingLineItem, setEditingLineItem] = useState(null);
 
   // File Upload State
   const [tenderDocs, setTenderDocs] = useState([]);
@@ -55,7 +297,6 @@ export default function AddTenderPage() {
   };
 
   useEffect(() => {
-    // Client directory is needed before a tender can be linked to a client.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchClients();
   }, []);
@@ -72,7 +313,8 @@ export default function AddTenderPage() {
     );
   }, [clients, clientQuery]);
 
-  const noClientMatch = clientQuery.trim().length > 0 && matches.length === 0 && !selectedClient;
+  const noClientMatch =
+    clientQuery.trim().length > 0 && matches.length === 0 && !selectedClient;
 
   function pickClient(client) {
     const clientName = client.name || client.companyName;
@@ -99,20 +341,42 @@ export default function AddTenderPage() {
     setExtraAttributes((curr) => curr.filter((attr) => attr.id !== id));
   }
 
+  // Line Item Modal Handlers
+  function openAddLineItemModal() {
+    setEditingLineItem(null);
+    setIsLineItemModalOpen(true);
+  }
+
+  function openEditLineItemModal(item) {
+    setEditingLineItem(item);
+    setIsLineItemModalOpen(true);
+  }
+
+  function handleSaveLineItem(item) {
+    setLineItems((curr) => {
+      const exists = curr.some((i) => i.id === item.id);
+      if (exists) {
+        return curr.map((i) => (i.id === item.id ? item : i));
+      }
+      return [...curr, item];
+    });
+    setIsLineItemModalOpen(false);
+    setEditingLineItem(null);
+    setError("");
+  }
+
+  function removeLineItem(id) {
+    setLineItems((curr) => curr.filter((item) => item.id !== id));
+  }
+
   // Handle file selection (Append instead of replace)
-
   const handleFileChange = (e) => {
-    // First, copy the selected files before clearing the input
     const selectedFiles = Array.from(e.target.files || []);
-
     if (selectedFiles.length > 0) {
       setTenderDocs((prev) => [...prev, ...selectedFiles]);
     }
-
-    // Reset input so the same file can be selected again
     e.target.value = "";
   };
-
 
   // Handle individual file removal
   const removeFile = (indexToRemove) => {
@@ -127,10 +391,29 @@ export default function AddTenderPage() {
       setError("Tender Title is required.");
       return;
     }
+    if (!clientEnquiryNo.trim()) {
+      setError("Client Enquiry No is required.");
+      return;
+    }
     if (!selectedClientId) {
       setError("Please search and select a client from the database.");
       return;
     }
+
+    if (lineItems.length === 0) {
+      setError("At least one line item is required.");
+      return;
+    }
+
+    const parsedLineItems = lineItems.map((item) => ({
+      itemCode: item.itemCode.trim(),
+      name: item.name.trim(),
+      hsnCode: item.hsnCode.trim(),
+      uom: item.uom.trim(),
+      quantity: Number(item.quantity),
+      price: Number(item.price),
+      description: item.description.trim(),
+    }));
 
     // Convert key-value array into an object for othersField (Map)
     const othersObject = extraAttributes.reduce((acc, curr) => {
@@ -142,15 +425,16 @@ export default function AddTenderPage() {
     // Use FormData for multipart/form-data file uploads
     const formData = new FormData();
     formData.append("title", title.trim());
+    formData.append("clientEnquiryNo", clientEnquiryNo.trim());
     formData.append("description", description.trim());
     formData.append("client", selectedClientId);
     formData.append("status", "PENDING");
+    formData.append("lineItems", JSON.stringify(parsedLineItems));
 
     if (Object.keys(othersObject).length > 0) {
       formData.append("others", JSON.stringify(othersObject));
     }
 
-    // Append all accumulated files to the formData
     tenderDocs.forEach((file) => {
       formData.append("tenderDocs", file);
     });
@@ -164,8 +448,8 @@ export default function AddTenderPage() {
     } catch (err) {
       setError(
         err.response?.data?.error ||
-        err.response?.data?.message ||
-        "Failed to save tender to server."
+          err.response?.data?.message ||
+          "Failed to save tender to server."
       );
       setIsSubmitting(false);
     }
@@ -176,7 +460,6 @@ export default function AddTenderPage() {
       <Header eyebrow="NEW TENDER" />
 
       <div className="mx-auto max-w-5xl px-5 py-7 sm:px-8 lg:px-10">
-
         <button
           onClick={() => navigate("/sales")}
           className="mt-7 inline-flex items-center gap-2 text-sm font-medium text-zinc-400 transition hover:text-zinc-200"
@@ -219,7 +502,7 @@ export default function AddTenderPage() {
             </div>
 
             <div className="grid gap-5 md:grid-cols-2">
-              <div className="md:col-span-2">
+              <div>
                 <FieldLabel htmlFor="title" required>
                   Tender Title
                 </FieldLabel>
@@ -230,6 +513,22 @@ export default function AddTenderPage() {
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. High-Grade Titanium Alloy Rod Supply"
                 />
+              </div>
+
+              <div>
+                <FieldLabel htmlFor="clientEnquiryNo" required>
+                  Client Enquiry No
+                </FieldLabel>
+                <TextInput
+                  id="clientEnquiryNo"
+                  value={clientEnquiryNo}
+                  required
+                  onChange={(e) => setClientEnquiryNo(e.target.value)}
+                  placeholder="e.g. ENQ-2026-0142"
+                />
+                <p className="mt-1.5 text-[11px] text-zinc-500">
+                  Unique to this tender and carried into its project.
+                </p>
               </div>
 
               <div className="md:col-span-2">
@@ -287,7 +586,6 @@ export default function AddTenderPage() {
                 />
               </div>
 
-              {/* Autocomplete Dropdown */}
               {showClientOptions && clientQuery.trim() && matches.length > 0 && (
                 <div className="absolute z-20 mt-2 max-h-56 w-full overflow-auto rounded-xl border border-zinc-700 bg-zinc-800 p-1.5 shadow-2xl">
                   {matches.map((client) => {
@@ -304,7 +602,8 @@ export default function AddTenderPage() {
                             {cName}
                           </span>
                           <span className="mt-0.5 block text-xs text-zinc-400">
-                            Type: {client.type || "N/A"} · CEO: {client.organisationCEO || "Not listed"}
+                            Type: {client.type || "N/A"} · CEO:{" "}
+                            {client.organisationCEO || "Not listed"}
                           </span>
                         </div>
                         <ArrowUpRight size={15} className="text-zinc-500" />
@@ -317,10 +616,14 @@ export default function AddTenderPage() {
               {selectedClient && (
                 <div className="mt-3 flex items-center justify-between rounded-xl border border-emerald-900/40 bg-emerald-500/10 p-3 text-xs text-emerald-400">
                   <span className="flex items-center gap-1.5 font-medium">
-                    <Check size={14} /> Linked to: {selectedClient.name || selectedClient.companyName} ({selectedClient.type || "N/A"})
+                    <Check size={14} /> Linked to:{" "}
+                    {selectedClient.name || selectedClient.companyName} (
+                    {selectedClient.type || "N/A"})
                   </span>
                   {selectedClient.contactNo && (
-                    <span className="text-emerald-300/80">Tel: {selectedClient.contactNo}</span>
+                    <span className="text-emerald-300/80">
+                      Tel: {selectedClient.contactNo}
+                    </span>
                   )}
                 </div>
               )}
@@ -349,7 +652,116 @@ export default function AddTenderPage() {
             </div>
           </section>
 
-          {/* 3. ADDITIONAL ATTRIBUTES */}
+          {/* 3. LINE ITEMS (Modal Trigger + Table) */}
+          <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-lg shadow-black/20 sm:p-7">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/10 text-emerald-400">
+                  <ClipboardList size={18} />
+                </span>
+                <div>
+                  <h2 className="font-semibold text-zinc-100">Line Items</h2>
+                  <p className="mt-1 text-sm text-zinc-400">
+                    Add quoted items for this tender using the modal. Price / Unit is used as the starting last quoted price during negotiation.
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={openAddLineItemModal}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-2.5 text-sm font-semibold text-zinc-200 transition hover:border-emerald-500 hover:bg-emerald-500/10 hover:text-emerald-400"
+              >
+                <CirclePlus size={16} />
+                Add Line Item
+              </button>
+            </div>
+
+            {lineItems.length === 0 ? (
+              <p className="mt-5 rounded-xl border border-dashed border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">
+                No line items added yet. Click &ldquo;Add Line Item&rdquo; to add one.
+              </p>
+            ) : (
+              <div className="mt-5 overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950">
+                <table className="w-full min-w-[680px] text-left text-sm">
+                  <thead className="border-b border-zinc-800 bg-zinc-900/60 text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
+                    <tr>
+                      <th className="px-4 py-3">Item Code</th>
+                      <th className="px-4 py-3">Item Name &amp; Desc</th>
+                      <th className="px-4 py-3">HSN</th>
+                      <th className="px-4 py-3">UOM</th>
+                      <th className="px-4 py-3 text-right">Qty</th>
+                      <th className="px-4 py-3 text-right">Price / Unit (₹)</th>
+                      <th className="px-4 py-3 text-right">Total (₹)</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/80">
+                    {lineItems.map((item) => {
+                      const total = Number(item.quantity) * Number(item.price);
+                      return (
+                        <tr
+                          key={item.id}
+                          className="transition hover:bg-zinc-900/50"
+                        >
+                          <td className="px-4 py-3 font-mono text-xs text-emerald-400">
+                            {item.itemCode}
+                          </td>
+                          <td className="px-4 py-3">
+                            <p className="font-medium text-zinc-200">
+                              {item.name}
+                            </p>
+                            {item.description && (
+                              <p className="mt-0.5 max-w-[220px] truncate text-xs text-zinc-500">
+                                {item.description}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-zinc-400">
+                            {item.hsnCode || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-xs text-zinc-400">
+                            {item.uom || "—"}
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums text-zinc-300">
+                            {item.quantity}
+                          </td>
+                          <td className="px-4 py-3 text-right tabular-nums text-zinc-300">
+                            {Number(item.price).toLocaleString("en-IN")}
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium tabular-nums text-zinc-100">
+                            {total.toLocaleString("en-IN")}
+                          </td>
+                          <td className="px-4 py-3 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => openEditLineItemModal(item)}
+                                aria-label={`Edit ${item.name}`}
+                                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-zinc-800 hover:text-emerald-400"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeLineItem(item.id)}
+                                aria-label={`Remove ${item.name}`}
+                                className="rounded-lg p-1.5 text-zinc-400 transition hover:bg-rose-500/10 hover:text-rose-500"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* 4. ADDITIONAL ATTRIBUTES */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-lg shadow-black/20 sm:p-7">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
@@ -428,7 +840,7 @@ export default function AddTenderPage() {
             )}
           </section>
 
-          {/* 4. DOCUMENTS (FILE UPLOAD) */}
+          {/* 5. DOCUMENTS (FILE UPLOAD) */}
           <section className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-lg shadow-black/20 sm:p-7">
             <div className="mb-6 flex items-start gap-3 border-b border-zinc-800 pb-5">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-zinc-800 text-zinc-300">
@@ -445,15 +857,10 @@ export default function AddTenderPage() {
             <div>
               <FieldLabel>Tender Attachments</FieldLabel>
 
-              {/* Flex container groups the button and the files side-by-side */}
               <div className="mt-3 flex flex-wrap items-center gap-3">
-
-                {/* 1. Custom Upload Button */}
-                <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-500/30 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-500 transition hover:bg-emerald-500/20 hover:border-emerald-500/50">
+                <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-500/30 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-500 transition hover:border-emerald-500/50 hover:bg-emerald-500/20">
                   <CirclePlus size={16} />
                   {tenderDocs.length > 0 ? "Add More" : "Browse Files"}
-
-                  {/* Hidden native input */}
                   <input
                     type="file"
                     multiple
@@ -469,14 +876,12 @@ export default function AddTenderPage() {
                   </span>
                 )}
 
-                {/* 2. Uploaded File Chips rendered BESIDE the button */}
                 {tenderDocs.map((file, index) => (
                   <div
                     key={`${file.name}-${index}`}
                     className="flex items-center gap-2.5 rounded-xl border border-zinc-700 bg-zinc-950/50 px-3 py-2 shadow-sm transition-all"
                   >
-                    <FileUp size={15} className="text-zinc-500 shrink-0" />
-
+                    <FileUp size={15} className="shrink-0 text-zinc-500" />
                     <div className="flex flex-col justify-center">
                       <span className="max-w-[160px] truncate text-xs font-medium text-zinc-200">
                         {file.name}
@@ -485,11 +890,10 @@ export default function AddTenderPage() {
                         {(file.size / 1024 / 1024).toFixed(2)} MB
                       </span>
                     </div>
-
                     <button
                       type="button"
                       onClick={() => removeFile(index)}
-                      className="ml-1 shrink-0 rounded-md p-1 text-zinc-500 hover:bg-rose-500/10 hover:text-rose-500 transition-colors"
+                      className="ml-1 shrink-0 rounded-md p-1 text-zinc-500 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -547,6 +951,16 @@ export default function AddTenderPage() {
           Vikram Engineering · Tender desk
         </footer>
       </div>
+
+      <LineItemModal
+        open={isLineItemModalOpen}
+        initialItem={editingLineItem}
+        onClose={() => {
+          setIsLineItemModalOpen(false);
+          setEditingLineItem(null);
+        }}
+        onSave={handleSaveLineItem}
+      />
     </main>
   );
 }

@@ -115,6 +115,13 @@ export const createLineItem = async (req, res) => {
 
       quantity: Number(quantity),
       price: Number(price),
+      priceHistory: [
+        {
+          previousPrice: null,
+          newPrice: Number(price),
+          source: "LINE_ITEM_CREATE",
+        },
+      ],
 
       specifications: specifications.map((specification) => ({
         key: specification.key.trim(),
@@ -153,7 +160,7 @@ export const getAllLineItems = async (req, res) => {
   try {
     const lineItems = await LineItem.find()
       .select(
-        "itemCode name description hsnCode uom quantity price specifications"
+        "itemCode name description hsnCode uom quantity price priceHistory specifications"
       )
       .sort({ name: 1 });
 
@@ -312,7 +319,16 @@ export const updateLineItem = async (req, res) => {
         });
       }
 
-      lineItem.price = Number(price);
+      const newPrice = Number(price);
+      if (lineItem.price !== newPrice) {
+        lineItem.priceHistory.push({
+          previousPrice: lineItem.price,
+          newPrice,
+          source: "LINE_ITEM_UPDATE",
+          changedAt: new Date(),
+        });
+        lineItem.price = newPrice;
+      }
     }
 
     // Validate and update specifications

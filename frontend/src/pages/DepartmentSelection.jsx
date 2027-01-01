@@ -4,7 +4,6 @@ import { openCeoWorkspace } from "../modules/sales/utils/ceoAccess";
 import {
   ArrowRight,
   BriefcaseBusiness,
-  Building2,
   Wallet,
   Settings,
   Sparkles,
@@ -112,13 +111,23 @@ export default function DepartmentSelection() {
         <Reveal>
           <header className="flex flex-col gap-5 border-b border-zinc-800/80 pb-7 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-4">
-              <div className="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-500 text-zinc-950 shadow-lg shadow-emerald-500/10">
-                <Building2 size={25} strokeWidth={2.2} />
+              <div className="relative shrink-0">
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute -inset-1 rounded-xl bg-emerald-500/20 opacity-60 blur-md"
+                />
+                <div className="relative grid h-12 w-14 place-items-center overflow-hidden rounded-xl bg-white p-1.5 shadow-lg shadow-black/30 ring-1 ring-white/20">
+                  <img
+                    src="/Bikram_Engineering_ERP_Origin_logo.png"
+                    alt="Bikram Engineering Logo"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
               </div>
 
               <div>
                 <h1 className="text-lg font-bold tracking-tight sm:text-xl">
-                  Vikram Engineering
+                  Bikram Engineering
                 </h1>
 
                 <p className="mt-1 text-[10px] font-semibold tracking-[0.24em] text-zinc-500 sm:text-xs">
@@ -165,15 +174,13 @@ export default function DepartmentSelection() {
           <Reveal delay={200}>
             <h2 className="max-w-3xl text-4xl font-bold leading-[1.15] tracking-tight sm:text-5xl lg:text-6xl">
               Everything your business needs,{" "}
-              <span className="text-emerald-400">
-                in one place.
-              </span>
+              <span className="text-emerald-400">in one place.</span>
             </h2>
           </Reveal>
 
           <Reveal delay={300}>
             <p className="mt-6 max-w-2xl text-sm leading-7 text-zinc-400 sm:text-base">
-              Welcome to Vikram Engineering's ERP workspace. Select a
+              Welcome to Bikram Engineering&apos;s ERP workspace. Select a
               department to access its dedicated tools, manage workflows
               and keep your business operations connected.
             </p>
@@ -199,7 +206,6 @@ export default function DepartmentSelection() {
                   className="group relative block h-full rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-4 focus-visible:ring-offset-zinc-950"
                 >
                   <div className="relative flex h-full min-h-[290px] flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/70 p-6 transition-all duration-300 ease-out group-hover:-translate-y-2 group-hover:border-emerald-500/50 group-hover:bg-zinc-900 group-hover:shadow-[0_20px_60px_-20px_rgba(16,185,129,0.18)] sm:p-7">
-
                     {/* Hover background glow */}
                     <div className="pointer-events-none absolute -right-16 -top-16 h-40 w-40 rounded-full bg-emerald-500/0 blur-3xl transition-all duration-500 group-hover:bg-emerald-500/10" />
 
@@ -254,7 +260,7 @@ export default function DepartmentSelection() {
           <footer className="flex flex-col items-center justify-between gap-3 border-t border-zinc-800/80 py-7 text-center sm:flex-row sm:text-left">
             <div>
               <p className="text-sm font-semibold text-zinc-400">
-                Vikram Engineering
+                Bikram Engineering
               </p>
 
               <p className="mt-1 text-xs text-zinc-600">
@@ -263,7 +269,7 @@ export default function DepartmentSelection() {
             </div>
 
             <p className="text-xs text-zinc-600">
-              © {new Date().getFullYear()} Vikram Engineering. All rights reserved.
+              © {new Date().getFullYear()} Bikram Engineering. All rights reserved.
             </p>
           </footer>
         </Reveal>

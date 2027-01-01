@@ -12,9 +12,11 @@ import {
   RefreshCw,
   Sparkles,
   Users,
+  ArrowLeft
 } from "lucide-react";
 
 import Header from "../components/landing/Header";
+import CeoAccessLink from "../components/CeoAccessLink";
 import Metric from "../components/landing/Metric";
 import useSalesWorkspace from "../hooks/useSalesWorkspace";
 
@@ -67,6 +69,16 @@ export default function HomePage() {
 
       <div className="relative mx-auto max-w-6xl px-5 py-7 sm:px-8 lg:px-10">
 
+        <div className="pt-2">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2 text-xs font-semibold text-zinc-400 transition hover:border-zinc-700 hover:bg-zinc-900 hover:text-zinc-100"
+          >
+            <ArrowLeft size={14} />
+            Back to Departments
+          </Link>
+        </div>
+        
         <section className="grid gap-10 pb-14 pt-12 md:grid-cols-[1.25fr_0.75fr] md:items-end md:pt-20">
           <div>
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/80 px-3 py-1.5 text-xs font-medium text-zinc-300 backdrop-blur">
@@ -394,7 +406,8 @@ export default function HomePage() {
 
         <footer className="mt-12 flex flex-col gap-2 border-t border-zinc-800 pt-5 text-xs text-zinc-500 sm:flex-row sm:justify-between">
           <span>Vikram Engineering · Internal workspace</span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-2">
+            <CeoAccessLink />
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             Client-linked tender records
           </span>

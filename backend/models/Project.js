@@ -12,9 +12,11 @@ const ProjectSchema = new Schema(
     // ---------------------------------------------------
     projectCode: { type: String, required: true, unique: true, uppercase: true, trim: true },
     projectName: { type: String, required: true, trim: true },
+    clientEnquiryNo: { type: String, trim: true, required: true, default: "" },
     shortDescription: { type: String, trim: true, default: "" },
     tender: { type: oid, ref: "Tender", required: true, unique: true }, // one tender -> one project
     client: { type: oid, ref: "Client", required: true, index: true },
+    lineItems: [{ type: oid, ref: "LineItem" }],
     status: {
       type: String,
       enum: ["ACTIVE", "ON_HOLD", "COMPLETED", "CANCELLED"],

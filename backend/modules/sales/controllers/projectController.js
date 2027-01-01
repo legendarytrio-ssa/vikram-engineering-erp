@@ -12,10 +12,11 @@ export const getProjects = async (req, res) => {
     const projects = await Project.find(status ? { status } : { status: "ACTIVE" })
       .sort({ createdAt: -1 })
       .select(
-        "projectCode projectName shortDescription status client tender createdAt salesData.poDescription operationsData.qcDocuments financeData.documents financeData.paymentDetails financeData.paymentStatus"
+        "projectCode projectName clientEnquiryNo shortDescription status client tender lineItems createdAt salesData.poDescription operationsData.qcDocuments financeData.documents financeData.paymentDetails financeData.paymentStatus"
       )
       .populate("client", "name type")
-      .populate("tender", "title code poDocs")
+      .populate("tender", "title code clientEnquiryNo poDocs")
+      .populate("lineItems")
       .lean();
 
     return res.status(200).json(projects);
@@ -40,9 +41,10 @@ export const updateProjectShortDescription = async (req, res) => {
       { $set: { shortDescription: shortDescription.trim() } },
       { new: true, runValidators: true },
     )
-      .select("projectCode projectName shortDescription status client tender createdAt salesData.poDescription operationsData.qcDocuments financeData.documents financeData.paymentDetails financeData.paymentStatus")
+      .select("projectCode projectName clientEnquiryNo shortDescription status client tender lineItems createdAt salesData.poDescription operationsData.qcDocuments financeData.documents financeData.paymentDetails financeData.paymentStatus")
       .populate("client", "name type")
-      .populate("tender", "title code poDocs");
+      .populate("tender", "title code clientEnquiryNo poDocs")
+      .populate("lineItems");
 
     if (!project) return res.status(404).json({ error: "Project not found." });
     return res.status(200).json(project);

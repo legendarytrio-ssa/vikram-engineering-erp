@@ -8,9 +8,11 @@ const TenderSchema = new Schema(
   {
     code: { type: String, required: true, unique: true, uppercase: true, trim: true },
     title: { type: String, required: true, trim: true },
+    clientEnquiryNo: { type: String, trim: true, required: true, default: "" },
     category: { type: String, enum: ["GOVT", "PVT", "MAIN_CONTRACTOR"], required: true },
     description: String,
     client: { type: oid, ref: "Client", required: true, index: true }, // replaces PartyType + PartyName
+    lineItems: [{ type: oid, ref: "LineItem" }],
     // File Vaults
     tenderDocs: [AttachmentSchema],        // Initial bidding specs uploaded by Sales
     poDocs: [AttachmentSchema],            // Winning Purchase Orders uploaded by Sales

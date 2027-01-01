@@ -23,6 +23,7 @@ import {
 
 import DataTable from "../components/DataTable";
 import Header from "../components/landing/Header";
+import CeoAccessLink from "../components/CeoAccessLink";
 import salesApi from "../services/salesApi";
 
 const TYPE_STYLES = {
@@ -171,6 +172,7 @@ export default function ClientDirectory() {
           ),
         },
         { key: "title", label: "Tender Title" },
+        { key: "clientEnquiryNo", label: "Client Enquiry No" },
         {
           key: "status",
           label: "Status",
@@ -195,6 +197,7 @@ export default function ClientDirectory() {
         ),
       },
       { key: "projectName", label: "Project Name" },
+      { key: "clientEnquiryNo", label: "Client Enquiry No" },
       {
         key: "status",
         label: "Status",
@@ -666,6 +669,10 @@ export default function ClientDirectory() {
               ]}
             />
           )}
+
+          <div className="mt-8 flex justify-end border-t border-zinc-800 pt-5">
+            <CeoAccessLink />
+          </div>
 
           {recordsModal && (
             <ClientRecordsModal

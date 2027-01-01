@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  Building2,
   ChevronRight,
   ClipboardList,
   FolderKanban,
@@ -59,17 +58,17 @@ export default function WorkspaceNav({ eyebrow }) {
           className="flex shrink-0 items-center gap-2.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
           aria-label="Vikram Engineering home"
         >
-          <span
-            className={`grid h-8 w-8 place-items-center rounded-lg text-white ${
-              inCeo ? "bg-amber-500" : "bg-emerald-600"
-            }`}
-          >
-            <Building2 size={16} strokeWidth={1.9} />
-          </span>
+          <img
+            src="/Bikram_Engineering_ERP_Origin_logo.png"
+            alt="Vikram Engineering Logo"
+            className="h-10 w-10 shrink-0 rounded-lg object-contain"
+          />
+
           <span className="leading-tight">
             <span className="block text-xs font-semibold tracking-tight text-zinc-100 sm:text-sm">
               Vikram Engineering
             </span>
+
             <span className="hidden text-[9px] tracking-[0.16em] text-zinc-500 sm:block">
               ERP WORKSPACE
             </span>
@@ -96,11 +95,10 @@ export default function WorkspaceNav({ eyebrow }) {
                   <Link
                     to={section.to}
                     aria-current={isActive ? "page" : undefined}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
-                      isActive
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${isActive
                         ? "bg-emerald-500/10 text-emerald-300"
                         : "text-zinc-400 hover:bg-zinc-800/70 hover:text-zinc-100"
-                    }`}
+                      }`}
                   >
                     <Icon size={13} />
                     {section.label}
@@ -115,11 +113,10 @@ export default function WorkspaceNav({ eyebrow }) {
           {eyebrow && (
             <span className="hidden items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[10px] font-semibold tracking-[0.12em] text-zinc-300 sm:inline-flex">
               <span
-                className={`h-1.5 w-1.5 rounded-full ${
-                  inCeo
+                className={`h-1.5 w-1.5 rounded-full ${inCeo
                     ? "bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.7)]"
                     : "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)]"
-                }`}
+                  }`}
               />
               {eyebrow}
             </span>
@@ -153,11 +150,10 @@ export default function WorkspaceNav({ eyebrow }) {
                   key={section.to}
                   to={section.to}
                   onClick={closeMenu}
-                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${
-                    isActive
+                  className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isActive
                       ? "bg-emerald-500/10 text-emerald-300"
                       : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-                  }`}
+                    }`}
                 >
                   <Icon size={14} /> {section.label}
                 </Link>
