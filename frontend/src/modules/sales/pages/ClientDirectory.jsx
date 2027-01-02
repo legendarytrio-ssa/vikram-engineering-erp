@@ -24,6 +24,7 @@ import {
 import DataTable from "../components/DataTable";
 import Header from "../components/landing/Header";
 import CeoAccessLink from "../components/CeoAccessLink";
+import NamedMultiUpload from "../components/NamedMultiUpload";
 import salesApi from "../services/salesApi";
 
 const TYPE_STYLES = {
@@ -735,21 +736,14 @@ export default function ClientDirectory() {
                     </span>
                   </div>
 
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-emerald-500/30 bg-emerald-500/5 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/10">
-                    {uploadingDocs ? (
-                      <Loader2 size={13} className="animate-spin" />
-                    ) : (
-                      <Plus size={13} />
-                    )}
-                    {uploadingDocs ? "Uploading…" : "Add files"}
-                    <input
-                      type="file"
-                      multiple
-                      className="hidden"
-                      disabled={uploadingDocs}
-                      onChange={(e) => handleAddClientFile(e, docClient._id)}
-                    />
-                  </label>
+                  <NamedMultiUpload
+                    icon={uploadingDocs ? Loader2 : Plus}
+                    label={uploadingDocs ? "Uploading…" : "Add files"}
+                    disabled={uploadingDocs}
+                    onChange={(e) => handleAddClientFile(e, docClient._id)}
+                    title="Name client documents"
+                    buttonClassName="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-emerald-500/30 bg-emerald-500/5 px-3 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/10"
+                  />
                 </div>
 
                 {(docClient.clientDocs || []).length === 0 ? (

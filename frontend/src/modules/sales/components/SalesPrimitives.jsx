@@ -22,6 +22,7 @@ import {
 import { useEffect, useState } from "react";
 
 import DataTable from "./DataTable";
+import NamedMultiUpload from "./NamedMultiUpload";
 import { STATUS_DOTS, STATUS_STYLES, statusLabel } from "./salesStatus";
 
 export function StatusPill({ status }) {
@@ -509,24 +510,16 @@ export function ProjectTable({
                 </div>
               )}
 
-              <label className="inline-flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-semibold text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300">
-                {busyKey === key ? (
-                  <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <FilePlus2 size={14} />
-                )}
-
-                {busyKey === key ? "Uploading…" : "Upload"}
-
-                <input
-                  type="file"
-                  className="hidden"
-                  disabled={busyKey === key}
-                  onChange={(event) =>
-                    onUploadPaymentDetails?.(project._id, event)
-                  }
-                />
-              </label>
+              <NamedMultiUpload
+                icon={busyKey === key ? Loader2 : FilePlus2}
+                label={busyKey === key ? "Uploading…" : "Upload"}
+                disabled={busyKey === key}
+                onChange={(event) =>
+                  onUploadPaymentDetails?.(project._id, event)
+                }
+                title="Name payment details"
+                buttonClassName="inline-flex w-fit items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-semibold text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300"
+              />
             </div>
           );
         },
@@ -691,23 +684,18 @@ export function AttachmentPanel({
           </span>
         </div>
 
-        <label
-          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-xs font-semibold transition ${
+        <NamedMultiUpload
+          icon={uploading ? Loader2 : Plus}
+          label={uploading ? "Uploading…" : "Add files"}
+          disabled={uploading}
+          onChange={onChange}
+          title={title ? `Name ${title.toLowerCase()}` : "Name attachments"}
+          buttonClassName={`inline-flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-xs font-semibold transition ${
             uploading
               ? "border-zinc-800 text-zinc-500"
               : "border-emerald-500/30 bg-emerald-500/5 text-emerald-400 hover:border-emerald-400/60 hover:bg-emerald-500/10"
           }`}
-        >
-          {uploading ? <Loader2 size={13} className="animate-spin" /> : <Plus size={13} />}
-          {uploading ? "Uploading…" : "Add files"}
-          <input
-            type="file"
-            multiple
-            className="hidden"
-            disabled={uploading}
-            onChange={onChange}
-          />
-        </label>
+        />
       </div>
 
       {docs.length === 0 ? (
@@ -751,36 +739,39 @@ export function PoPanel({
         Attach the signed PO and send the package to the CEO for approval.
       </p>
 
-      <label
-        className={`mt-3 flex cursor-pointer items-center gap-3 rounded-lg border border-dashed px-3 py-3 transition ${
-          isBusy
-            ? "pointer-events-none border-zinc-800 bg-zinc-900/40 opacity-60"
-            : "border-zinc-700 bg-zinc-900/60 hover:border-amber-500/50 hover:bg-amber-500/[0.04]"
-        }`}
-      >
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-zinc-800 text-zinc-400">
-          <FilePlus2 size={16} />
-        </span>
-        <span className="min-w-0">
-          <span className="block text-sm font-medium text-zinc-200">
-            {selectedFiles.length > 0
-              ? `${selectedFiles.length} document(s) ready`
-              : "Browse PO documents"}
-          </span>
-          <span className="block truncate text-[11px] text-zinc-500">
-            {selectedFiles.length > 0
-              ? selectedFiles.map((file) => file.name).join(", ")
-              : "PDF, DOCX, scans — multiple files supported"}
-          </span>
-        </span>
-        <input
-          type="file"
-          multiple
-          className="hidden"
-          disabled={isBusy}
-          onChange={onPick}
-        />
-      </label>
+      <NamedMultiUpload
+        disabled={isBusy}
+        onChange={onPick}
+        title="Name purchase order documents"
+        renderTrigger={({ onClick }) => (
+          <button
+            type="button"
+            onClick={onClick}
+            disabled={isBusy}
+            className={`mt-3 flex w-full items-center gap-3 rounded-lg border border-dashed px-3 py-3 text-left transition ${
+              isBusy
+                ? "cursor-not-allowed border-zinc-800 bg-zinc-900/40 opacity-60"
+                : "border-zinc-700 bg-zinc-900/60 hover:border-amber-500/50 hover:bg-amber-500/[0.04]"
+            }`}
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-zinc-800 text-zinc-400">
+              <FilePlus2 size={16} />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-zinc-200">
+                {selectedFiles.length > 0
+                  ? `${selectedFiles.length} document(s) ready`
+                  : "Browse PO documents"}
+              </span>
+              <span className="block truncate text-[11px] text-zinc-500">
+                {selectedFiles.length > 0
+                  ? selectedFiles.map((file) => file.name).join(", ")
+                  : "PDF, DOCX, scans — multiple files supported"}
+              </span>
+            </span>
+          </button>
+        )}
+      />
 
       <button
         type="button"

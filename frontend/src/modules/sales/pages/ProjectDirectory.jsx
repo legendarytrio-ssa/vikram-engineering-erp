@@ -180,12 +180,12 @@ export default function ProjectDirectory() {
   }, []);
 
   const handleUploadPaymentDetails = useCallback(async (projectId, event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(event.target.files || []);
+    if (files.length === 0) return;
 
     const formData = new FormData();
     formData.append("targetVault", "financeData.paymentDetails");
-    formData.append("projectDocs", file);
+    files.forEach((file) => formData.append("projectDocs", file));
 
     setActionError("");
     setUploadBusyKey(`payment-${projectId}`);

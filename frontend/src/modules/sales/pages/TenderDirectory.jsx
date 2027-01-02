@@ -27,6 +27,7 @@ import {
 import Header from "../components/landing/Header";
 import LostBidModal from "../components/LostBidModal";
 import CeoAccessLink from "../components/CeoAccessLink";
+import NamedMultiUpload from "../components/NamedMultiUpload";
 import { printTenderPdf } from "../utils/printTenderpdf.js";
 import {
   AttachmentPanel,
@@ -1565,18 +1566,17 @@ export default function TenderDirectory() {
                           </p>
                         </div>
                       </div>
-                      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950 px-3 py-3 text-xs font-medium text-zinc-300 transition hover:border-emerald-500/50">
-                        <FilePlus2 size={14} className="text-emerald-400" />
-                        {(projectDocSelections[tender._id] || []).length > 0
-                          ? `${projectDocSelections[tender._id].length} file(s) selected`
-                          : "Choose project documents"}
-                        <input
-                          type="file"
-                          multiple
-                          className="hidden"
-                          onChange={(event) => handleProjectDocChange(event, tender._id)}
-                        />
-                      </label>
+                      <NamedMultiUpload
+                        onChange={(event) => handleProjectDocChange(event, tender._id)}
+                        title="Name project initiation documents"
+                        buttonClassName="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-zinc-700 bg-zinc-950 px-3 py-3 text-xs font-medium text-zinc-300 transition hover:border-emerald-500/50 [&_svg]:text-emerald-400"
+                        icon={FilePlus2}
+                        label={
+                          (projectDocSelections[tender._id] || []).length > 0
+                            ? `${projectDocSelections[tender._id].length} file(s) selected`
+                            : "Choose project documents"
+                        }
+                      />
                       <button
                         type="button"
                         onClick={() => handleInitiateProject(tender._id)}

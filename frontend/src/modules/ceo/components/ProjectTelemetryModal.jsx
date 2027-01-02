@@ -9,6 +9,8 @@ import {
   X,
 } from "lucide-react";
 
+import NamedMultiUpload from "../../sales/components/NamedMultiUpload";
+
 const FILTERS = [
   { key: "all", label: "All Slots" },
   { key: "uploaded", label: "Uploaded" },
@@ -48,7 +50,7 @@ export default function ProjectTelemetryModal({
   const [expanded, setExpanded] = useState({});
   const [activeSlot, setActiveSlot] = useState(null);
   const [toast, setToast] = useState("");
-  const fileInputRef = useRef(null);
+  const uploadRef = useRef(null);
   const closeRef = useRef(onClose);
 
   useEffect(() => {
@@ -157,7 +159,7 @@ export default function ProjectTelemetryModal({
   const requestUpload = (slot) => {
     if (!slot.vault || isUploading) return;
     setActiveSlot(slot.id);
-    fileInputRef.current?.click();
+    uploadRef.current?.open();
   };
 
   const handleFileChange = (event) => {
@@ -289,7 +291,20 @@ export default function ProjectTelemetryModal({
         {isExpanded(slot.id) && (
           <div className="space-y-2 px-4 pb-4 pt-1">
             {hasDocs ? (
-              <>{slot.docs.map(renderFileCard)}</>
+              <>
+                {slot.docs.map(renderFileCard)}
+                {slot.vault && (
+                  <button
+                    type="button"
+                    disabled={isUploading}
+                    onClick={() => requestUpload(slot)}
+                    className="flex w-full items-center justify-center gap-2 rounded border border-dashed px-4 py-2.5 text-[12px] font-semibold transition-colors hover:bg-[#262A33] disabled:cursor-wait disabled:opacity-60"
+                    style={{ borderColor: "#3C4A42", color: "#7BD0FF" }}
+                  >
+                    <CloudUpload size={15} /> Add more named files
+                  </button>
+                )}
+              </>
             ) : slot.vault ? (
               <button
                 type="button"
@@ -518,13 +533,14 @@ export default function ProjectTelemetryModal({
         )}
       </main>
 
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        className="hidden"
+      <NamedMultiUpload
+        ref={uploadRef}
         disabled={isUploading}
         onChange={handleFileChange}
+        renderTrigger={() => null}
+        title={`Name documents for ${
+          slots.find((item) => item.id === activeSlot)?.title || "this slot"
+        }`}
       />
     </div>
   );
