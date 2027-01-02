@@ -188,11 +188,11 @@ export default function useSalesWorkspace() {
   }, []);
 
   const handlePoFileChange = useCallback((event, tenderId) => {
-    const files = event.target.files;
-    if (files) {
+    const files = Array.from(event.target.files || []);
+    if (files.length > 0) {
       setPoFileSelections((previous) => ({
         ...previous,
-        [tenderId]: Array.from(files),
+        [tenderId]: [...(previous[tenderId] || []), ...files],
       }));
     }
   }, []);
@@ -253,11 +253,11 @@ export default function useSalesWorkspace() {
   }, []);
 
   const handleProjectDocChange = useCallback((event, tenderId) => {
-    const files = event.target.files;
-    if (files) {
+    const files = Array.from(event.target.files || []);
+    if (files.length > 0) {
       setProjectDocSelections((previous) => ({
         ...previous,
-        [tenderId]: Array.from(files),
+        [tenderId]: [...(previous[tenderId] || []), ...files],
       }));
     }
   }, []);

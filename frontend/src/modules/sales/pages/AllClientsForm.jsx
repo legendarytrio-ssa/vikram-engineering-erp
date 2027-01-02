@@ -14,6 +14,7 @@ import {
 
 import salesApi from "../services/salesApi";
 import WorkspaceNav from "../components/WorkspaceNav";
+import NamedMultiUpload from "../components/NamedMultiUpload";
 
 const CLIENT_TYPES = [
   { value: "GOVT", label: "Government (GOVT)" },
@@ -340,17 +341,15 @@ export default function AllClientsForm() {
             <div>
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {/* Custom Upload Button */}
-                <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-500/30 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-500 transition hover:bg-emerald-500/20 hover:border-emerald-500/50">
-                  <CirclePlus size={16} />
-                  {clientDocs.length > 0 ? "Add More" : "Browse Files"}
-                  <input
-                    type="file"
-                    multiple
-                    accept=".pdf,.doc,.docx,.jpg,.png"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                </label>
+                <NamedMultiUpload
+                  icon={CirclePlus}
+                  iconSize={16}
+                  label={clientDocs.length > 0 ? "Add More" : "Browse Files"}
+                  accept=".pdf,.doc,.docx,.jpg,.png"
+                  onChange={handleFileChange}
+                  title="Name client documents"
+                  buttonClassName="inline-flex items-center justify-center gap-2 rounded-xl border border-dashed border-emerald-500/30 bg-emerald-500/10 px-5 py-3 text-sm font-semibold text-emerald-500 transition hover:bg-emerald-500/20 hover:border-emerald-500/50"
+                />
 
                 {/* Uploaded File Chips */}
                 {clientDocs.map((file, index) => (
