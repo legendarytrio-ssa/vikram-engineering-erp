@@ -33,6 +33,8 @@ export default function DataTable({
   const topScrollRef = useRef(null);
   const tableScrollRef = useRef(null);
   const tableRef = useRef(null);
+  const echoRef = useRef({ top: false, table: false });
+  const syncFramesRef = useRef({ top: 0, table: 0 });
 
   const [scrollWidth, setScrollWidth] = useState(0);
   const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
@@ -76,19 +78,34 @@ export default function DataTable({
     return () => observer.disconnect();
   }, [topScrollbar, rows, loading]);
 
-  const syncTopScroll = () => {
-    if (topScrollRef.current && tableScrollRef.current) {
-      tableScrollRef.current.scrollLeft =
-        topScrollRef.current.scrollLeft;
-    }
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(syncFramesRef.current.top);
+      cancelAnimationFrame(syncFramesRef.current.table);
+    },
+    [],
+  );
+
+  // Mirror scroll between the two bars without triggering a scroll-sync echo,
+  // which otherwise keeps re-compositing the sticky bar during a scroll drag.
+  const syncScroll = (source, target, echoTarget) => {
+    if (!source || !target || echoRef.current[echoTarget]) return;
+    const next = source.scrollLeft;
+    if (Math.abs(target.scrollLeft - next) < 0.5) return;
+
+    echoRef.current[echoTarget] = true;
+    target.scrollLeft = next;
+    cancelAnimationFrame(syncFramesRef.current[echoTarget]);
+    syncFramesRef.current[echoTarget] = requestAnimationFrame(() => {
+      echoRef.current[echoTarget] = false;
+    });
   };
 
-  const syncTableScroll = () => {
-    if (topScrollRef.current && tableScrollRef.current) {
-      topScrollRef.current.scrollLeft =
-        tableScrollRef.current.scrollLeft;
-    }
-  };
+  const syncTopScroll = () =>
+    syncScroll(topScrollRef.current, tableScrollRef.current, "table");
+
+  const syncTableScroll = () =>
+    syncScroll(tableScrollRef.current, topScrollRef.current, "top");
 
   useEffect(() => {
     if (highlightKey == null || loading) return;
@@ -103,7 +120,7 @@ export default function DataTable({
     <div className="overflow-clip rounded-xl border border-zinc-800 bg-zinc-900/50 shadow-lg shadow-black/10">
       {/* Sticky top horizontal scrollbar: shown only when the table overflows horizontally */}
       {topScrollbar && hasHorizontalOverflow && (
-        <div className="sticky top-14 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-sm">
+        <div className="sticky top-14 z-30 border-b border-zinc-800 bg-zinc-950">
           <div className="flex items-center justify-end gap-1.5 px-3 py-1 text-[10px] text-zinc-500">
             <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-sans text-[10px] text-zinc-300">
               Shift
@@ -128,7 +145,7 @@ export default function DataTable({
       <div
         ref={tableScrollRef}
         onScroll={syncTableScroll}
-        className="erp-scrollbar overflow-x-auto"
+        className="erp-scrollbar overflow-x-auto [will-change:scroll-position]"
       >
         <table
           ref={tableRef}
@@ -219,8 +236,8 @@ export default function DataTable({
                     tabIndex={interactive ? 0 : undefined}
                     role={interactive ? "button" : undefined}
                     className={`border-b border-zinc-800/60 last:border-0 ${interactive
-                      ? "cursor-pointer transition hover:bg-zinc-800/40 focus:outline-none focus-visible:bg-zinc-800/60"
-                      : "transition hover:bg-zinc-800/25"
+                      ? "cursor-pointer transition-colors duration-150 hover:bg-zinc-800/40 focus:outline-none focus-visible:bg-zinc-800/60"
+                      : "transition-colors duration-150 hover:bg-zinc-800/25"
                       } ${key === highlightKey ? "directory-row-highlight" : ""}`}
                   >
                     {columns.map((column, columnIndex) => (

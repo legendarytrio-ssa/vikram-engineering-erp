@@ -43,6 +43,7 @@ export function printTenderPdf(tender, options = {}) {
 
   const clientName = tender.client?.name || tender.client?.companyName || "—";
   const clientPhone = tender.client?.contactNo || "—";
+  const clientCeo = tender.client?.organisationCEO || "—";
   const tenderDate = formatDateDMY(tender.createdAt);
   const enquiryNo = tender.clientEnquiryNo || "........................";
   const lineItems = Array.isArray(tender.lineItems) ? tender.lineItems : [];
@@ -55,20 +56,25 @@ export function printTenderPdf(tender, options = {}) {
 
   const rowsHtml =
     lineItems.length === 0
-      ? `<tr><td colspan="7" style="text-align:center; padding:18px; color:#555;">No line items recorded.</td></tr>`
+      ? `<tr><td colspan="8" style="text-align:center; padding:18px; color:#555;">No line items recorded.</td></tr>`
       : lineItems
           .map((item, idx) => {
-            const { rs, p } = splitRupeesPaise(item.price);
+            const qty = Number(item.quantity || 0);
+            const rate = Number(item.price || 0);
+            const amount = qty * rate;
+            const rateParts = splitRupeesPaise(rate);
+            const amountParts = splitRupeesPaise(amount);
 
             return `
               <tr>
                 <td class="center">${idx + 1}</td>
                 <td><strong>${escapeHtml(item.name || "Untitled item")}</strong></td>
                 <td class="center">${escapeHtml(item.quantity ?? 0)} ${escapeHtml(item.uom || "")}</td>
-                <td class="right">${rs}</td>
-                <td class="center">${p}</td>
+                <td class="right">${rateParts.rs}</td>
+                <td class="center">${rateParts.p}</td>
                 <td class="center">${item.uom ? `PER ${escapeHtml(item.uom.toUpperCase())}` : "—"}</td>
-                <td class="center">—</td>
+                <td class="right">${amountParts.rs}</td>
+                <td class="center">${amountParts.p}</td>
               </tr>
             `;
           })
@@ -78,7 +84,6 @@ export function printTenderPdf(tender, options = {}) {
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Quotation - ${escapeHtml(tender.code || "Tender")}</title>
   <style>
     @page {
       size: A4;
@@ -265,9 +270,10 @@ export function printTenderPdf(tender, options = {}) {
     </div>
 
     <div class="client-box">
-      <div><strong>Messrs:</strong> ${escapeHtml(clientName)}</div>
+      <div><strong>Client:</strong> ${escapeHtml(clientName)}</div>
+      <div><strong>CEO:</strong> ${escapeHtml(clientCeo)}</div>
       <div><strong>Client Phone:</strong> ${escapeHtml(clientPhone)}</div>
-      <div><strong>Tender Title:</strong> ${escapeHtml(tender.title || "Untitled Tender")}</div>
+      <div><strong>Enquiry Title:</strong> ${escapeHtml(tender.title || "Untitled Tender")}</div>
     </div>
 
     <div class="intro">
@@ -281,24 +287,30 @@ export function printTenderPdf(tender, options = {}) {
       <thead>
         <tr>
           <th rowspan="2" style="width:7%;">SL. NO.</th>
-          <th rowspan="2" style="width:39%;">DESCRIPTION</th>
+          <th rowspan="2" style="width:36%;">DESCRIPTION</th>
           <th rowspan="2" style="width:12%;">QUANTITY</th>
           <th colspan="2" style="width:16%;">RATE</th>
-          <th rowspan="2" style="width:12%;">UNIT</th>
-          <th rowspan="2" style="width:14%;">REMARKS</th>
+          <th rowspan="2" style="width:11%;">UNIT</th>
+          <th colspan="2" style="width:18%;">TOTAL AMOUNT</th>
         </tr>
         <tr>
           <th style="width:11%;">RS.</th>
+          <th style="width:5%;">P.</th>
+          <th style="width:13%;">RS.</th>
           <th style="width:5%;">P.</th>
         </tr>
       </thead>
       <tbody>
         ${rowsHtml}
         <tr class="total-row">
-          <td colspan="3" class="right">GRAND TOTAL</td>
+          <td></td>
+          <td class="center">GRAND TOTAL</td>
+          <td></td>
+          <td></td>
+          <td></td>
+          <td></td>
           <td class="right">${totalParts.rs}</td>
           <td class="center">${totalParts.p}</td>
-          <td colspan="2"></td>
         </tr>
       </tbody>
     </table>

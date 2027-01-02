@@ -219,7 +219,7 @@ function FileAction({ doc, onView, onDownload, label = "file" }) {
       <button
         type="button"
         onClick={() => onView(doc)}
-        className="rounded-md p-1.5 text-zinc-500 transition hover:bg-sky-500/10 hover:text-sky-400"
+        className="rounded-md p-1.5 text-zinc-500 transition-colors duration-150 hover:bg-sky-500/10 hover:text-sky-400"
         title={`View ${label}`}
       >
         <Eye size={14} />
@@ -227,7 +227,7 @@ function FileAction({ doc, onView, onDownload, label = "file" }) {
       <button
         type="button"
         onClick={() => onDownload(doc)}
-        className="rounded-md p-1.5 text-zinc-500 transition hover:bg-emerald-500/10 hover:text-emerald-400"
+        className="rounded-md p-1.5 text-zinc-500 transition-colors duration-150 hover:bg-emerald-500/10 hover:text-emerald-400"
         title={`Download ${label}`}
       >
         <Download size={14} />
@@ -372,7 +372,7 @@ export function ProjectTable({
         <button
           type="button"
           onClick={() => onJoinChat?.(project)}
-          className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-emerald-500/30 bg-emerald-500/[0.07] px-3.5 py-2 text-sm font-semibold text-emerald-300 transition duration-200 hover:border-emerald-400/60 hover:bg-emerald-500/15 hover:text-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+          className="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-emerald-500/30 bg-emerald-500/[0.07] px-3.5 py-2 text-sm font-semibold text-emerald-300 transition-colors duration-150 hover:border-emerald-400/60 hover:bg-emerald-500/15 hover:text-emerald-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
           title={`Open chat room for ${project.projectCode}`}
         >
           <MessageSquare size={15} />
@@ -518,7 +518,7 @@ export function ProjectTable({
                   onUploadPaymentDetails?.(project._id, event)
                 }
                 title="Name payment details"
-                buttonClassName="inline-flex w-fit items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-semibold text-zinc-300 transition hover:border-emerald-500/40 hover:text-emerald-300"
+                buttonClassName="inline-flex w-fit items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-semibold text-zinc-300 transition-colors duration-150 hover:border-emerald-500/40 hover:text-emerald-300"
               />
             </div>
           );
@@ -615,7 +615,7 @@ export function DocumentTable({
                   <button
                     type="button"
                     onClick={() => onView(doc)}
-                    className="rounded-md p-1.5 text-zinc-500 transition hover:bg-sky-500/10 hover:text-sky-400"
+                    className="rounded-md p-1.5 text-zinc-500 transition-colors duration-150 hover:bg-sky-500/10 hover:text-sky-400"
                     title="View file in browser"
                   >
                     <Eye size={14} />
@@ -625,7 +625,7 @@ export function DocumentTable({
                   <button
                     type="button"
                     onClick={() => onDownload(doc)}
-                    className="rounded-md p-1.5 text-zinc-500 transition hover:bg-emerald-500/10 hover:text-emerald-400"
+                    className="rounded-md p-1.5 text-zinc-500 transition-colors duration-150 hover:bg-emerald-500/10 hover:text-emerald-400"
                     title="Download file"
                   >
                     <Download size={14} />

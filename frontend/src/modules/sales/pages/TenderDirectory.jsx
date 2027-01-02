@@ -57,6 +57,15 @@ const DOC_GROUPS = [
   },
 ];
 
+const STATUS_TABS = [
+  "PENDING",
+  "APPLIED",
+  "PO_ISSUED",
+  "CEO_APPROVED",
+  "LIVE",
+  "REJECTED",
+];
+
 const loadTestState = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -637,8 +646,8 @@ function NegotiationModal({ tender, onClose, onSave, saving = false }) {
                             )
                           }
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${isLogOpen
-                              ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
-                              : "border-zinc-700 bg-zinc-950/70 text-zinc-300 hover:border-amber-500/40 hover:text-amber-300"
+                            ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
+                            : "border-zinc-700 bg-zinc-950/70 text-zinc-300 hover:border-amber-500/40 hover:text-amber-300"
                             }`}
                         >
                           <History size={12} />
@@ -775,6 +784,8 @@ export default function TenderDirectory() {
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [dateRange, setDateRange] = useState("ALL");
+  const [dateSort, setDateSort] = useState("NEWEST");
   const [viewTender, setViewTender] = useState(null);
   const [editTender, setEditTender] = useState(null);
   const [negotiationTender, setNegotiationTender] = useState(null);
@@ -822,20 +833,49 @@ export default function TenderDirectory() {
 
   const filteredTenders = useMemo(() => {
     const term = query.trim().toLowerCase();
+    const now = new Date();
+    const currentYear = now.getFullYear();
 
-    return mergedTenders.filter((tender) => {
+    const filtered = mergedTenders.filter((tender) => {
       const dStatus = displayStatus(tender, getDeal(tender));
       if (statusFilter !== "ALL" && dStatus !== statusFilter) return false;
+
+      if (dateRange !== "ALL") {
+        const created = new Date(tender.createdAt);
+        if (Number.isNaN(created.getTime())) return false;
+
+        if (dateRange === "LAST_7_DAYS") {
+          const cutoff = new Date(now);
+          cutoff.setDate(now.getDate() - 7);
+          if (created < cutoff) return false;
+        } else if (dateRange === "LAST_MONTH") {
+          const cutoff = new Date(now);
+          cutoff.setMonth(now.getMonth() - 1);
+          if (created < cutoff) return false;
+        } else if (dateRange === "THIS_YEAR") {
+          if (created.getFullYear() !== currentYear) return false;
+        } else if (dateRange === "LAST_YEAR") {
+          if (created.getFullYear() !== currentYear - 1) return false;
+        }
+      }
+
       if (!term) return true;
 
       return (
         (tender.title || "").toLowerCase().includes(term) ||
         (tender.code || "").toLowerCase().includes(term) ||
+        (tender.clientEnquiryNo || "").toLowerCase().includes(term) ||
         (tender.client?.name || "").toLowerCase().includes(term)
       );
     });
+
+    return filtered.sort((a, b) => {
+      const timeA = new Date(a.createdAt).getTime() || 0;
+      const timeB = new Date(b.createdAt).getTime() || 0;
+      return dateSort === "OLDEST" ? timeA - timeB : timeB - timeA;
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mergedTenders, query, statusFilter, testState.deals, dealByTender]);
+  }, [mergedTenders, query, statusFilter, dateRange, dateSort, testState.deals, dealByTender]);
 
   const chips = useMemo(() => {
     const counts = { ALL: mergedTenders.length };
@@ -844,11 +884,17 @@ export default function TenderDirectory() {
       counts[key] = (counts[key] || 0) + 1;
     });
 
+    const extraKeys = Object.keys(counts).filter(
+      (key) => key !== "ALL" && !STATUS_TABS.includes(key),
+    );
+
     return [
       { key: "ALL", label: "All tenders", count: counts.ALL || 0 },
-      ...Object.keys(counts)
-        .filter((key) => key !== "ALL")
-        .map((key) => ({ key, label: statusLabel(key), count: counts[key] })),
+      ...[...STATUS_TABS, ...extraKeys].map((key) => ({
+        key,
+        label: statusLabel(key),
+        count: counts[key] || 0,
+      })),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mergedTenders, testState.deals, dealByTender]);
@@ -971,7 +1017,7 @@ export default function TenderDirectory() {
             {tender.title || "Untitled tender"}
           </p>
           <p className="mt-1 line-clamp-2 text-xs leading-5 text-zinc-500">
-            {tender.description || "No description"}
+            Enquiry No: {tender.clientEnquiryNo || "—"}
           </p>
         </div>
       ),
@@ -1151,12 +1197,40 @@ export default function TenderDirectory() {
           </div>
         )}
 
-        <section className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            placeholder="Search title, tender no, or client…"
-          />
+        <section className="mt-6 flex flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              placeholder="Search title, tender no, enquiry no, or client…"
+            />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={dateRange}
+                onChange={(e) => setDateRange(e.target.value)}
+                aria-label="Filter by date range"
+                className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-xs font-medium text-zinc-300 outline-none transition hover:border-zinc-700 focus:border-emerald-500/50"
+              >
+                <option value="ALL">All dates</option>
+                <option value="LAST_7_DAYS">Last 7 days</option>
+                <option value="LAST_MONTH">Last month</option>
+                <option value="THIS_YEAR">This year</option>
+                <option value="LAST_YEAR">Last year</option>
+              </select>
+
+              <select
+                value={dateSort}
+                onChange={(e) => setDateSort(e.target.value)}
+                aria-label="Sort by date"
+                className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-xs font-medium text-zinc-300 outline-none transition hover:border-zinc-700 focus:border-emerald-500/50"
+              >
+                <option value="NEWEST">Latest first</option>
+                <option value="OLDEST">Oldest first</option>
+              </select>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-1.5">
             {chips.map((chip) => {
               const isActive = statusFilter === chip.key;
@@ -1165,15 +1239,17 @@ export default function TenderDirectory() {
                   key={chip.key}
                   type="button"
                   onClick={() => setStatusFilter(chip.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${isActive
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+                    isActive
                       ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                       : "border-zinc-800 bg-zinc-900/60 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-                    }`}
+                  }`}
                 >
                   {chip.label}
                   <span
-                    className={`tabular-nums ${isActive ? "text-emerald-400/70" : "text-zinc-600"
-                      }`}
+                    className={`tabular-nums ${
+                      isActive ? "text-emerald-400/70" : "text-zinc-600"
+                    }`}
                   >
                     {chip.count}
                   </span>
@@ -1224,6 +1300,8 @@ export default function TenderDirectory() {
                   onClick={() => {
                     setQuery("");
                     setStatusFilter("ALL");
+                    setDateRange("ALL");
+                    setDateSort("NEWEST");
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-600 hover:text-zinc-100"
                 >
@@ -1598,8 +1676,8 @@ export default function TenderDirectory() {
                       <div className="flex items-start gap-3">
                         <span
                           className={`rounded-xl p-2.5 ${isRejected
-                              ? "bg-rose-500/10 text-rose-400"
-                              : "bg-teal-500/10 text-teal-400"
+                            ? "bg-rose-500/10 text-rose-400"
+                            : "bg-teal-500/10 text-teal-400"
                             }`}
                         >
                           {isRejected ? <XCircle size={17} /> : <CheckCircle2 size={17} />}
