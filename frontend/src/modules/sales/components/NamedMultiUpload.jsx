@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FilePlus2, Plus, Trash2, Upload, X } from "lucide-react";
 
 const splitFileName = (name = "") => {
@@ -39,7 +40,7 @@ const NamedMultiUpload = forwardRef(function NamedMultiUpload(
     label = "Add files",
     icon: Icon = FilePlus2,
     iconSize = 14,
-    buttonClassName = "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-emerald-500/30 bg-emerald-500/5 px-3 py-1.5 text-xs font-semibold text-emerald-400 transition hover:border-emerald-400/60 hover:bg-emerald-500/10",
+    buttonClassName = "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-emerald-500/30 bg-emerald-500/5 px-3 py-1.5 text-xs font-semibold text-emerald-400 transition-colors duration-150 hover:border-emerald-400/60 hover:bg-emerald-500/10",
     accept,
     disabled = false,
     renderTrigger,
@@ -133,8 +134,9 @@ const NamedMultiUpload = forwardRef(function NamedMultiUpload(
         </button>
       )}
 
-      {open && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+      {open &&
+        createPortal(
+          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
           <div
             className="overlay-in absolute inset-0 bg-black/75 backdrop-blur-sm"
             onClick={cancel}
@@ -256,8 +258,9 @@ const NamedMultiUpload = forwardRef(function NamedMultiUpload(
               </button>
             </div>
           </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </>
   );
 });
